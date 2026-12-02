@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Book
+{% endblock %}
+
+{% block main %}
+    <div class="mb-5">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th class="text-start">Title</th>
+                    <th class="text-start">Author</th>
+                    <th class="text-start">Year</th>
+                    <th class="text-end">ISBN</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="text-start">{{ title }}</td>
+                    <td class="text-start">{{ author }}</td>
+                    <td class="text-start">{{ year }}</td>
+                    <td class="text-end">{{ isbn }}</td>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mb-5">
+        <p>
+            {{ description }}
+        </p>
+        <img src="{{ cover }}" alt="Book cover">
+    </div>
+
+    <div>
+        <form method="post">
+            <div class="form-group mb-5" >
+                <div class="mb-3">
+                <input autocomplete="off" class="form-control mx-auto w-auto" name="rating" placeholder="Rating" type="integer">
+                </div>
+
+                <div class="mb-3">
+                <input autocomplete="off" class="form-control mx-auto" name="review" placeholder="Review" type="text">
+                </div>
+
+                <div>
+                <button class="btn btn-primary" type="submit">Submit</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    {% for i in reviews %}
+    <div class="mb-5">
+        <p>
+            Rating: {{ i["rating"] }}/5 {{ i["text"] }}
+        </p>
+    </div>
+    {% endfor %}
+
+{% endblock %}

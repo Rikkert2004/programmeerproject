@@ -1,0 +1,8 @@
+greenlet==3.2.4
+Flask
+Flask-Session
+Flask-SQLAlchemy
+psycopg2-binary
+SQLAlchemy
+Werkzeug
+requests
