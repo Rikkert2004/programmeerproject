@@ -1,7 +1,7 @@
 import os
 
 from flask import Flask, render_template, request
-from models import *
+from tables import *
 
 # Check for environment variable
 if not os.getenv("DATABASE_URL"):

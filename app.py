@@ -6,8 +6,10 @@ from flask_session import Session
 from sqlalchemy import create_engine, and_
 from sqlalchemy.orm import scoped_session, sessionmaker
 from werkzeug.security import check_password_hash, generate_password_hash
+from functools import wraps
+from tables import *
 
-from models import *
+
 
 app = Flask(__name__)
 
@@ -24,67 +26,39 @@ app.config["SESSION_TYPE"] = "filesystem"
 
 Session(app)
 
+def login_required(f):
+    """
+    Decorate routes to require login.
+
+    https://flask.palletsprojects.com/en/1.1.x/patterns/viewdecorators/
+    """
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if session.get("user_id") is None:
+            return redirect("/login")
+        return f(*args, **kwargs)
+    return decorated_function
 
 @app.route("/", methods=["GET", "POST"])
+@login_required
 def index():
     #if user didnt submit form, i.e. just entered the page
     if request.method != "POST":
-        return render_template("search.html")
+        return render_template("calendar.html")
 
     #if user submitted the form
     else:
-        result: set[Book] = set()
-        results: set[Book] = set()
-        result_final: list[Book] = []
+        return render_template("calendar.html")
 
-        # store input and ensure correctness
-        search_title = request.form.get("title", "")
-        search_author = request.form.get("author", "")
-        search_isbn = request.form.get("isbn", "")
+@app.get("/api/events")
+def events_api():
+    start = request.args.get("start")
+    end = request.args.get("end")
 
-        if not (search_title or search_author or search_isbn):
-            return render_template("apology.html", top=403, bottom=("at least one field must be filled"))
-
-        first_query: bool = True
-
-        if search_title:
-            result = set(Book.query.filter(
-                Book.title.ilike(f"%{search_title}%")
-            ).all())
-
-            #create initial search result set (not run if no search_title)
-            results = result
-            first_query = False
-
-        if search_author:
-            result = set(Book.query.filter(
-                Book.author.ilike(f"%{search_author}%")
-            ).all())
-
-            if first_query:
-                #create initial search result set
-                results = result
-                first_query = False
-            else:
-                #whittle the results down per parameter search
-                results.intersection_update(result)
-
-        if search_isbn:
-            result = set(Book.query.filter(
-                Book.isbn.ilike(f"%{search_isbn}%")
-            ).all())
-
-            if first_query:
-                #create initial search result set
-                results = result
-                first_query = False
-            else:
-                #whittle the results down per parameter search
-                results.intersection_update(result)
-
-        result_final = sorted(results, key=lambda book: book.title.lower())
-
-        return render_template("search.html", results=result_final)
+    # Later, use start and end to find matching activities in your database.
+    return jsonify([
+        {"title": "Example", "start": "2026-12-10"}
+    ])
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -169,53 +143,3 @@ def logout():
 
     # Redirect user to login form
     return redirect("/")
-
-@app.route("/book/<isbn>", methods=["GET", "POST"])
-def book(isbn):
-    book = Book.query.filter_by(isbn=isbn).first()
-
-    if book is None:
-        return render_template("apology.html", top=400, bottom="isbn not in database")
-
-    try:
-        cover = f"https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg"
-    except Exception:
-        cover = None
-
-    try:
-        response = requests.get(f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&jscmd=details&format=json").json()
-        description = response[f"ISBN:{isbn}"]["details"]["description"]["value"]
-    except KeyError:
-        description = "No description found."
-    except Exception:
-        description = "Library call timed out."
-
-    #if user submitted review form
-    if request.method == "POST":
-        if session.get("user_id") is None:
-            return render_template("apology.html", top=403, bottom="must be logged in")
-
-        if Review.query.filter(and_(
-            Review.user_id==session["user_id"],
-            Review.book_isbn==isbn
-        )).first():
-            return render_template("apology.html", top=403, bottom="only 1 review per book.")
-
-        text = request.form.get("review")
-        rating = request.form.get("rating")
-
-        review1 = Review(text=text, rating=rating, user_id=session["user_id"], book_isbn=isbn)
-        db.session.add(review1)
-        db.session.commit()
-
-    # add review data
-    current_book_reviews = Review.query.filter_by(book_isbn=isbn)
-
-    return render_template("bookpage.html",
-        isbn=isbn, title=book.title,
-        author=book.author,
-        year=book.year,
-        cover=cover,
-        description=description,
-        reviews=current_book_reviews
-    )

@@ -1,0 +1,28 @@
+#calendar {
+    height:70vh;
+}
+
+.grid-container {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1rem;
+}
+
+.year-month-label,
+.year-day-header {
+  text-transform: uppercase;
+}
+
+.year-month-label {
+  font-weight: 700;
+}
+
+.popup-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0, 0, 0, 0.5); display: none; justify-content: center; align-items: center; z-index: 9999;
+}
+
+.popup-content {
+  background: white; padding: 20px; border-radius: 8px; width: 300px; max-width: 90%;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}

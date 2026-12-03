@@ -1,0 +1,150 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Calendar
+{% endblock %}
+
+{% block main %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/skeleton.css">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/theme.css">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/palettes/blue.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/all/global.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/global.js"></script>
+
+    <div id="calendar"></div>
+
+    <!-- Event Creation Popup -->
+    <div id="event-popup-overlay" class="popup-overlay">
+      <div class="popup-content" onclick="event.stopPropagation()">
+        <form id="event-form">
+          <div class="mb-3">
+            <input type="text" class="form-control" id="event-title" placeholder="Titel" required>
+          </div>
+          <!-- Placeholders as requested -->
+          <div class="mb-3">
+            <select class="form-select">
+              <option selected disabled>Placeholder dropdown</option>
+            </select>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="test-checkbox">
+            <label class="form-check-label" for="test-checkbox">Test</label>
+          </div>
+          <div class="mt-3 text-end">
+            <button type="button" class="btn btn-secondary me-2" onclick="closePopup()">Annuleren</button>
+            <button type="submit" class="btn btn-primary">Opslaan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      // Pending events for batch saving
+      let pendingEvents = [];
+
+      // Popup handling
+      function openPopup(start, end) {
+        document.getElementById('event-popup-overlay').style.display = 'flex';
+        // Store dates temporarily so the form knows what dates it's creating for
+        document.getElementById('event-form').dataset.start = start;
+        if (end) document.getElementById('event-form').dataset.end = end;
+        document.getElementById('event-title').value = '';
+        document.getElementById('event-title').focus();
+      }
+
+      function closePopup() {
+        document.getElementById('event-popup-overlay').style.display = 'none';
+      }
+
+      // Close on overlay click
+      document.getElementById('event-popup-overlay').addEventListener('click', closePopup);
+      // Close on Escape key
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('event-popup-overlay').style.display === 'flex') {
+          closePopup();
+        }
+      });
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const calendar = new FullCalendar.Calendar(
+          document.getElementById("calendar"),
+          {
+            initialView: "promoGrid", // custom view with exact date range
+            validRange: { start: "2027-02-01", end: "2027-07-03" }, // restricts active days
+            views: {
+              promoGrid: {
+                type: "dayGrid",
+                duration: { weeks: 22 }, // renders a 5-month continuous grid
+                fixedWeekCount: false    // removes extra padding weeks at start/end
+              }
+            },
+            locale: "nl",   // set languege for day/month labels
+            firstDay: 1,    // starts each week on Monday (0 = Sunday)
+            dayHeaderFormat: { weekday: "short" }, // days are 2 characters
+            monthStartFormat: { month: 'long' }, // months show no number
+            dayCellTopInnerClass: (info) =>
+              info.text !== info.dayNumberText ? "year-month-label" : "",
+            dayHeaderInnerClass: "year-day-header", // set class of month label for custom styling
+            events: {{ url_for("events_api") | tojson }}, // take events from API
+
+            // Interaction options
+            selectable: true,    // enable selecting multiple days
+            selectMirror: true,  // show a ghost element while selecting
+            editable: true,      // allow dragging and resizing events
+            dayMaxEvents: true,  // allow "more" link when multiple events
+
+            // Callbacks
+            dateClick: (info) => {
+              openPopup(info.dateStr, null);
+            },
+            select: (info) => {
+              openPopup(info.startStr, info.endStr);
+            },
+            eventDrop: (info) => {
+              console.log("Event dropped: " + info.event.title + " to " + info.event.startStr);
+              // TODO: update activity date via API
+            },
+            eventResize: (info) => {
+              console.log("Event resized: " + info.event.title + " to " + info.event.endStr);
+              // TODO: update activity duration via API
+            }
+          }
+        );
+
+        calendar.render();
+
+        // Handle form submission
+        document.getElementById('event-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('event-title').value;
+          if (!title) return;
+
+          const start = document.getElementById('event-form').dataset.start;
+          const end = document.getElementById('event-form').dataset.end;
+
+          // Create new event object
+          const newEvent = {
+            id: Date.now().toString(), // temporary ID
+            title: title,
+            start: start,
+            end: end,
+            allDay: true
+          };
+
+          // Add to pending list
+          pendingEvents.push(newEvent);
+
+          // Add to calendar visually
+          calendar.addEvent(newEvent);
+
+          // Close popup
+          closePopup();
+        });
+      });
+    </script>
+
+{% endblock %}
