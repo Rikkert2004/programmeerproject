@@ -24,18 +24,14 @@
           <div class="mb-3">
             <input type="text" class="form-control" id="event-title" placeholder="Titel" required>
           </div>
-          <!-- Placeholders as requested -->
+          <!-- Organiser dropdown -->
           <div class="mb-3">
-            <select class="form-select">
-              <option selected disabled>Placeholder dropdown</option>
+            <select class="form-select" id="event-organiser" required>
+              <option selected disabled value="">Selecteer organisator</option>
             </select>
           </div>
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" id="test-checkbox">
-            <label class="form-check-label" for="test-checkbox">Test</label>
-          </div>
           <div class="mt-3 text-end">
-            <button type="button" class="btn btn-secondary me-2" onclick="closePopup()">Annuleren</button>
+            <button type="button" id="delete-btn" class="btn btn-danger me-2" onclick="deleteEvent()">Verwijderen</button>
             <button type="submit" class="btn btn-primary">Opslaan</button>
           </div>
         </form>
@@ -43,21 +39,47 @@
     </div>
 
     <script>
-      // Pending events for batch saving
-      let pendingEvents = [];
-
       // Popup handling
-      function openPopup(start, end) {
+      function openPopup(start, end, eventId = null, title = '', organiserId = null) {
         document.getElementById('event-popup-overlay').style.display = 'flex';
-        // Store dates temporarily so the form knows what dates it's creating for
+        // Store dates and ID so the form knows what it's editing
         document.getElementById('event-form').dataset.start = start;
-        if (end) document.getElementById('event-form').dataset.end = end;
-        document.getElementById('event-title').value = '';
+        document.getElementById('event-form').dataset.end = end || '';
+        document.getElementById('event-form').dataset.eventId = eventId || '';
+        document.getElementById('event-title').value = title;
+        document.getElementById('event-organiser').value = organiserId || '';
+
+        // Show/hide delete button based on whether we're editing
+        if (eventId) {
+          document.getElementById('delete-btn').style.display = 'inline-block';
+        } else {
+          document.getElementById('delete-btn').style.display = 'none';
+        }
+
         document.getElementById('event-title').focus();
       }
 
       function closePopup() {
         document.getElementById('event-popup-overlay').style.display = 'none';
+      }
+
+      function deleteEvent() {
+        const eventId = document.getElementById('event-form').dataset.eventId;
+        if (!eventId) return;
+
+        fetch('/api/events/' + eventId, {
+          method: 'DELETE'
+        }).then(res => res.json()).then(data => {
+          if (data.status === 'ok') {
+            const event = window.calendar.getEventById(eventId);
+            if (event) event.remove();
+            closePopup();
+          } else {
+            alert("Error: " + (data.error || "Unknown server error"));
+          }
+        }).catch(err => {
+          alert("Network error: " + err.message);
+        });
       }
 
       // Close on overlay click
@@ -70,7 +92,7 @@
       });
 
       document.addEventListener("DOMContentLoaded", () => {
-        const calendar = new FullCalendar.Calendar(
+        window.calendar = new FullCalendar.Calendar(
           document.getElementById("calendar"),
           {
             initialView: "promoGrid", // custom view with exact date range
@@ -99,50 +121,106 @@
 
             // Callbacks
             dateClick: (info) => {
-              openPopup(info.dateStr, null);
+              openPopup(info.dateStr, null, null, '');
             },
             select: (info) => {
-              openPopup(info.startStr, info.endStr);
+              openPopup(info.startStr, info.endStr, null, '');
+            },
+            eventClick: (info) => {
+              // Open popup with current event details for editing
+              openPopup(info.event.startStr, info.event.endStr, info.event.id, info.event.title, info.event.extendedProps.organiser);
             },
             eventDrop: (info) => {
-              console.log("Event dropped: " + info.event.title + " to " + info.event.startStr);
-              // TODO: update activity date via API
+              // Immediately update the database
+              fetch('/api/events/' + info.event.id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  startdate: info.event.startStr,
+                  enddate: info.event.endStr || null
+                })
+              }).then(res => {
+                if (!res.ok) alert("Failed to save event change");
+              });
             },
             eventResize: (info) => {
-              console.log("Event resized: " + info.event.title + " to " + info.event.endStr);
-              // TODO: update activity duration via API
+              // Immediately update the database
+              fetch('/api/events/' + info.event.id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  startdate: info.event.startStr,
+                  enddate: info.event.endStr || null
+                })
+              }).then(res => {
+                if (!res.ok) alert("Failed to save event change");
+              });
             }
           }
         );
 
         calendar.render();
 
+        // Fetch organizers and populate dropdown
+        fetch('/api/organizers').then(res => res.json()).then(organizers => {
+          const select = document.getElementById('event-organiser');
+          organizers.forEach(org => {
+            const option = document.createElement('option');
+            option.value = org.id;
+            option.textContent = org.name;
+            select.appendChild(option);
+          });
+        });
+
         // Handle form submission
         document.getElementById('event-form').addEventListener('submit', (e) => {
           e.preventDefault();
           const title = document.getElementById('event-title').value;
-          if (!title) return;
+          const organiser = document.getElementById('event-organiser').value;
+          if (!title || !organiser) return;
 
           const start = document.getElementById('event-form').dataset.start;
           const end = document.getElementById('event-form').dataset.end;
 
-          // Create new event object
-          const newEvent = {
-            id: Date.now().toString(), // temporary ID
-            title: title,
-            start: start,
-            end: end,
-            allDay: true
-          };
+          // Immediately save to the database
+          const eventId = document.getElementById('event-form').dataset.eventId;
+          const isEditing = eventId !== '' && eventId !== null && eventId !== 'null';
+          const url = isEditing ? `/api/events/${eventId}` : '/api/events';
+          const method = isEditing ? 'PUT' : 'POST';
 
-          // Add to pending list
-          pendingEvents.push(newEvent);
-
-          // Add to calendar visually
-          calendar.addEvent(newEvent);
-
-          // Close popup
-          closePopup();
+          fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: title,
+              organiser: organiser,
+              startdate: start,
+              enddate: end || null
+            })
+          }).then(async res => {
+            // Try to parse JSON (works for both 200 and 500 errors)
+            try {
+              const data = await res.json();
+              if (res.ok) {
+                if (isEditing) {
+                  // Update existing event
+                  const event = window.calendar.getEventById(eventId);
+                  if (event) event.setProp('title', title);
+                } else {
+                  // Add new event
+                  window.calendar.addEvent(data);
+                }
+                closePopup();
+              } else {
+                // Show the specific error from the backend
+                alert("Error: " + (data.error || "Unknown server error"));
+              }
+            } catch (e) {
+              alert("Server returned an unexpected response. Check your Flask terminal.");
+            }
+          }).catch(err => {
+            alert("Network error: " + err.message);
+          });
         });
       });
     </script>

@@ -52,13 +52,127 @@ def index():
 
 @app.get("/api/events")
 def events_api():
-    start = request.args.get("start")
-    end = request.args.get("end")
+    if "user_id" not in session:
+        return jsonify([])
+    
+    activities = Activity.query.filter_by(user_id=session["user_id"]).all()
+    events = []
+    for activity in activities:
+        events.append({
+            "id": str(activity.id),
+            "title": activity.title,
+            "start": activity.startdate,
+            "end": activity.enddate,
+            "allDay": True,
+            "extendedProps": {
+                "organiser": activity.organiser
+            }
+        })
+    return jsonify(events)
 
-    # Later, use start and end to find matching activities in your database.
-    return jsonify([
-        {"title": "Example", "start": "2026-12-10"}
-    ])
+@app.get("/api/organizers")
+def organizers_api():
+    if "user_id" not in session:
+        return jsonify([])
+    organizers = Organiser.query.all()
+    return jsonify([{"id": str(o.id), "name": o.name} for o in organizers])
+
+@app.post("/api/events")
+def create_event():
+    try:
+        if "user_id" not in session:
+            return jsonify({"error": "Unauthorized"}), 401
+            
+        user = User.query.get(session["user_id"])
+        if not user:
+            return jsonify({"error": "User not found"}), 404
+            
+        data = request.json
+        if not data:
+            return jsonify({"error": "Invalid JSON data"}), 400
+
+        new_activity = Activity(
+            user_id=user.id,
+            title=data.get("title"),
+            organiser=data.get("organiser"),
+            calendar=1,
+            startdate=data.get("startdate"),
+            enddate=data.get("enddate")
+        )
+        db.session.add(new_activity)
+        db.session.commit()
+        
+        return jsonify({
+            "id": str(new_activity.id),
+            "title": new_activity.title,
+            "start": new_activity.startdate,
+            "end": new_activity.enddate,
+            "allDay": True,
+            "extendedProps": {
+                "organiser": new_activity.organiser
+            }
+        }), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
+
+@app.put("/api/events/<string:activity_id>")
+def update_event(activity_id):
+    try:
+        if "user_id" not in session:
+            return jsonify({"error": "Unauthorized"}), 401
+            
+        activity = Activity.query.get(int(activity_id))
+        if not activity:
+            return jsonify({"error": "Activity not found"}), 404
+            
+        if activity.user_id != session["user_id"]:
+            return jsonify({"error": "Unauthorized"}), 403
+            
+        data = request.json
+        if "title" in data:
+            activity.title = data["title"]
+        if "organiser" in data:
+            activity.organiser = data["organiser"]
+        if "startdate" in data:
+            activity.startdate = data["startdate"]
+        if "enddate" in data:
+            activity.enddate = data["enddate"]
+            
+        db.session.commit()
+        return jsonify({
+            "id": str(activity.id),
+            "title": activity.title,
+            "start": activity.startdate,
+            "end": activity.enddate,
+            "allDay": True,
+            "extendedProps": {
+                "organiser": activity.organiser
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
+
+@app.delete("/api/events/<string:activity_id>")
+def delete_event(activity_id):
+    try:
+        if "user_id" not in session:
+            return jsonify({"error": "Unauthorized"}), 401
+            
+        activity = Activity.query.get(int(activity_id))
+        if not activity:
+            return jsonify({"error": "Activity not found"}), 404
+            
+        if activity.user_id != session["user_id"]:
+            return jsonify({"error": "Unauthorized"}), 403
+            
+        db.session.delete(activity)
+        db.session.commit()
+        return jsonify({"status": "ok"})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/register", methods=["GET", "POST"])
 def register():

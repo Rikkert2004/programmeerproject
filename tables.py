@@ -16,14 +16,20 @@ class Calendar(db.Model):
     enddate = db.Column(db.String, nullable=False)
     # title = db.Column(db.String, nullable=False) voorals we meerdere per user opslaan
 
+class Organiser(db.Model):
+    __tablename__ = "organisers"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String, nullable=False)
+
 class Activity(db.Model):
     __tablename__ = "activities"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     title = db.Column(db.String, nullable=False)
+    organiser = db.Column(db.Integer, db.ForeignKey("organisers.id"), nullable=False)
     calendar = db.Column(db.Integer, db.ForeignKey("calendars.id"), nullable=False)
     startdate = db.Column(db.String, nullable=False)
-    enddate = db.Column(db.String)
+    enddate = db.Column(db.String, nullable=True)
     # afwijkend promoschema?
     # locked?
 
@@ -54,6 +60,7 @@ class Promo(db.Model):
     __tablename__ = "promos"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    activity = db.Column(db.Integer, db.ForeignKey("activities.id"), nullable=False)
     channel = db.Column(db.Integer, db.ForeignKey("channels.id"), nullable=False)
     type = db.Column(db.Integer, db.ForeignKey("types.id"), nullable=False)
     date = db.Column(db.String, nullable=False)

@@ -13,6 +13,10 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db.init_app(app)
 
 def main():
+    # Drop tables in reverse dependency order to avoid foreign key blocking
+    # Keeps Users, Calendars, and Organisers
+    for table in [Promo, Schedule, Activity, Type, Channel]:
+        table.__table__.drop(db.engine, checkfirst=True)
     db.create_all()
 
 if __name__ == "__main__":
