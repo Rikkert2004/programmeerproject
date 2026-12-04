@@ -191,6 +191,12 @@
           requestAnimationFrame(() => updateSelection());
         }
 
+        /** Triggered when an event is dropped or the drag is cancelled. */
+        function onEventDragStop(info) {
+          // Re-apply selection styling in case the drag overwrote the DOM classes
+          requestAnimationFrame(() => updateSelection());
+        }
+
         /** Triggered when an event is resized to a new duration. */
         function onEventResize(info) {
           saveEvent(info.event.id, info.event.startStr, info.event.endStr);
@@ -230,6 +236,7 @@
             eventClick: onEventClick,
             eventDidMount: onEventDidMount,
             eventDrop: onEventDrop,
+            eventDragStop: onEventDragStop,
             eventResize: onEventResize
           }
         );
