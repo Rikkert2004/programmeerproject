@@ -186,6 +186,9 @@
         /** Triggered when an event is dragged and dropped to a new date. */
         function onEventDrop(info) {
           saveEvent(info.event.id, info.event.startStr, info.event.endStr);
+
+          // Wait for FullCalendar to finish re-rendering the event DOM before re-applying styles
+          requestAnimationFrame(() => updateSelection());
         }
 
         /** Triggered when an event is resized to a new duration. */
