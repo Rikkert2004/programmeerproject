@@ -7,8 +7,9 @@ A Flask web app for planning and generating promotional schedules for student as
 ## Rules about code
 
 - Use Python 3
-- Write docstrings
+- For every function you add, write docstrings or a comment if it's JS
 - Try to keep functions relatively small
+- Every loose section of code should be described by a comment.
 - change or add only what I specify, not anything more without asking explicitly
 
 ## What you cannot do without asking permission

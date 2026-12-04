@@ -43,19 +43,15 @@ def login_required(f):
 @app.route("/", methods=["GET", "POST"])
 @login_required
 def index():
-    #if user didnt submit form, i.e. just entered the page
-    if request.method != "POST":
-        return render_template("calendar.html")
-
-    #if user submitted the form
-    else:
-        return render_template("calendar.html")
+    """Renders the main calendar page."""
+    return render_template("calendar.html")
 
 @app.get("/api/events")
 def events_api():
+    """Retrieves all activities for the current user and formats them for FullCalendar."""
     if "user_id" not in session:
         return jsonify([])
-    
+
     activities = Activity.query.filter_by(user_id=session["user_id"]).all()
     events = []
     for activity in activities:
@@ -73,6 +69,7 @@ def events_api():
 
 @app.get("/api/organizers")
 def organizers_api():
+    """Retrieves all available organizers from the database for the dropdown menu."""
     if "user_id" not in session:
         return jsonify([])
     organizers = Organiser.query.all()
@@ -80,14 +77,15 @@ def organizers_api():
 
 @app.post("/api/events")
 def create_event():
+    """Creates a new activity in the database from the provided JSON data."""
     try:
         if "user_id" not in session:
             return jsonify({"error": "Unauthorized"}), 401
-            
+
         user = User.query.get(session["user_id"])
         if not user:
             return jsonify({"error": "User not found"}), 404
-            
+
         data = request.json
         if not data:
             return jsonify({"error": "Invalid JSON data"}), 400
@@ -110,7 +108,7 @@ def create_event():
         )
         db.session.add(new_activity)
         db.session.commit()
-        
+
         return jsonify({
             "id": str(new_activity.id),
             "title": new_activity.title,
@@ -127,17 +125,18 @@ def create_event():
 
 @app.put("/api/events/<string:activity_id>")
 def update_event(activity_id):
+    """Updates an existing activity's details (title, organiser, or dates)."""
     try:
         if "user_id" not in session:
             return jsonify({"error": "Unauthorized"}), 401
-            
+
         activity = Activity.query.get(int(activity_id))
         if not activity:
             return jsonify({"error": "Activity not found"}), 404
-            
+
         if activity.user_id != session["user_id"]:
             return jsonify({"error": "Unauthorized"}), 403
-            
+
         data = request.json
         if "title" in data:
             activity.title = data["title"]
@@ -152,7 +151,7 @@ def update_event(activity_id):
                 # Fallback to startdate + 1 day if enddate is somehow null/empty
                 start_dt = datetime.strptime(activity.startdate, "%Y-%m-%d")
                 activity.enddate = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
-            
+
         db.session.commit()
         return jsonify({
             "id": str(activity.id),
@@ -170,17 +169,18 @@ def update_event(activity_id):
 
 @app.delete("/api/events/<string:activity_id>")
 def delete_event(activity_id):
+    """Deletes an activity from the database after verifying user permissions."""
     try:
         if "user_id" not in session:
             return jsonify({"error": "Unauthorized"}), 401
-            
+
         activity = Activity.query.get(int(activity_id))
         if not activity:
             return jsonify({"error": "Activity not found"}), 404
-            
+
         if activity.user_id != session["user_id"]:
             return jsonify({"error": "Unauthorized"}), 403
-            
+
         db.session.delete(activity)
         db.session.commit()
         return jsonify({"status": "ok"})
@@ -190,6 +190,7 @@ def delete_event(activity_id):
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    """Handles user registration by verifying inputs and saving a new user to the database."""
     # Forget any user_id
     session.clear()
 
@@ -231,7 +232,7 @@ def register():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-
+    """Handles user login by verifying credentials and storing the user ID in the session."""
     # Forget any user_id
     session.clear()
 
@@ -265,7 +266,7 @@ def login():
 
 @app.route("/logout")
 def logout():
-
+    """Clears the user session and redirects to the login page."""
     # Forget any user_id
     session.clear()
 
