@@ -14,7 +14,7 @@ A Flask web app for planning and generating promotional schedules for student as
 ## What you cannot do without asking permission
 
 - add to git or push git, ask me for a message when committing
-- add code without asking permission explicitly
+- add code without asking permission explicitly, always give a brief explanation before asking permission.
 - access files outside of the project directory
 - install new packages
 - change database structure

@@ -29,8 +29,7 @@ class Activity(db.Model):
     organiser = db.Column(db.Integer, db.ForeignKey("organisers.id"), nullable=False)
     calendar = db.Column(db.Integer, db.ForeignKey("calendars.id"), nullable=False)
     startdate = db.Column(db.String, nullable=False)
-    enddate = db.Column(db.String, nullable=True)
-    # afwijkend promoschema?
+    enddate = db.Column(db.String, nullable=False)
     # locked?
 
 class Channel(db.Model):

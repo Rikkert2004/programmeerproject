@@ -1,5 +1,6 @@
 import os
 import requests
+from datetime import datetime, timedelta
 
 from flask import *
 from flask_session import Session
@@ -91,13 +92,21 @@ def create_event():
         if not data:
             return jsonify({"error": "Invalid JSON data"}), 400
 
+        startdate_str = data.get("startdate")
+        enddate_str = data.get("enddate")
+
+        # If no enddate is provided, default to startdate + 1 day
+        if not enddate_str:
+            start_dt = datetime.strptime(startdate_str, "%Y-%m-%d")
+            enddate_str = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+
         new_activity = Activity(
             user_id=user.id,
             title=data.get("title"),
             organiser=data.get("organiser"),
             calendar=1,
-            startdate=data.get("startdate"),
-            enddate=data.get("enddate")
+            startdate=startdate_str,
+            enddate=enddate_str
         )
         db.session.add(new_activity)
         db.session.commit()
@@ -137,7 +146,12 @@ def update_event(activity_id):
         if "startdate" in data:
             activity.startdate = data["startdate"]
         if "enddate" in data:
-            activity.enddate = data["enddate"]
+            if data["enddate"]:
+                activity.enddate = data["enddate"]
+            else:
+                # Fallback to startdate + 1 day if enddate is somehow null/empty
+                start_dt = datetime.strptime(activity.startdate, "%Y-%m-%d")
+                activity.enddate = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
             
         db.session.commit()
         return jsonify({

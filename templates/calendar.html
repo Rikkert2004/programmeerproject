@@ -92,6 +92,21 @@
       });
 
       document.addEventListener("DOMContentLoaded", () => {
+        let selectedEventIds = [];
+
+        function updateSelection() {
+          // Find all event elements we tagged, and toggle the class directly
+          const allEventEls = document.querySelectorAll('[data-event-id]');
+          allEventEls.forEach(el => {
+            const id = el.getAttribute('data-event-id');
+            if (selectedEventIds.includes(id)) {
+              el.classList.add('selected-event');
+            } else {
+              el.classList.remove('selected-event');
+            }
+          });
+        }
+
         window.calendar = new FullCalendar.Calendar(
           document.getElementById("calendar"),
           {
@@ -121,14 +136,40 @@
 
             // Callbacks
             dateClick: (info) => {
+              // Clear selection if clicking an empty cell
+              selectedEventIds = [];
+              updateSelection();
               openPopup(info.dateStr, null, null, '');
             },
             select: (info) => {
               openPopup(info.startStr, info.endStr, null, '');
             },
             eventClick: (info) => {
-              // Open popup with current event details for editing
-              openPopup(info.event.startStr, info.event.endStr, info.event.id, info.event.title, info.event.extendedProps.organiser);
+              const eventId = info.event.id;
+
+              if (info.jsEvent.shiftKey) {
+                // Shift-click: toggle selection
+                if (selectedEventIds.includes(eventId)) {
+                  selectedEventIds = selectedEventIds.filter(id => id !== eventId);
+                } else {
+                  selectedEventIds.push(eventId);
+                }
+                updateSelection();
+              } else {
+                // Single click
+                if (selectedEventIds.includes(eventId)) {
+                  // Already selected: open editing menu
+                  openPopup(info.event.startStr, info.event.endStr, info.event.id, info.event.title, info.event.extendedProps.organiser);
+                } else {
+                  // Not selected: clear others, select this one
+                  selectedEventIds = [eventId];
+                  updateSelection();
+                }
+              }
+            },
+            eventDidMount: (info) => {
+              // Store event ID on the DOM element for direct class toggling
+              info.el.setAttribute('data-event-id', info.event.id);
             },
             eventDrop: (info) => {
               // Immediately update the database
@@ -137,7 +178,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   startdate: info.event.startStr,
-                  enddate: info.event.endStr || null
+                  enddate: info.event.endStr
                 })
               }).then(res => {
                 if (!res.ok) alert("Failed to save event change");
@@ -150,7 +191,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   startdate: info.event.startStr,
-                  enddate: info.event.endStr || null
+                  enddate: info.event.endStr
                 })
               }).then(res => {
                 if (!res.ok) alert("Failed to save event change");
@@ -195,7 +236,7 @@
               title: title,
               organiser: organiser,
               startdate: start,
-              enddate: end || null
+              enddate: end
             })
           }).then(async res => {
             // Try to parse JSON (works for both 200 and 500 errors)
