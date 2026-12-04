@@ -1,5 +1,6 @@
 #calendar {
-    height:70vh;
+    height:calc(90vh - 56px);
+    width:95vw;
 }
 
 .grid-container {
