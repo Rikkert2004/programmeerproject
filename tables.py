@@ -20,6 +20,7 @@ class Organiser(db.Model):
     __tablename__ = "organisers"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     name = db.Column(db.String, nullable=False)
+    slug = db.Column(db.String, nullable=True)
 
 class Activity(db.Model):
     __tablename__ = "activities"

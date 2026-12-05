@@ -40,11 +40,7 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-@app.route("/", methods=["GET", "POST"])
-@login_required
-def index():
-    """Renders the main calendar page."""
-    return render_template("calendar.html")
+# API routes
 
 @app.get("/api/events")
 def events_api():
@@ -67,13 +63,13 @@ def events_api():
         })
     return jsonify(events)
 
-@app.get("/api/organizers")
-def organizers_api():
-    """Retrieves all available organizers from the database for the dropdown menu."""
+@app.get("/api/organiser")
+def organiser_api():
+    """Retrieves all available organiser from the database for the dropdown menu."""
     if "user_id" not in session:
         return jsonify([])
-    organizers = Organiser.query.all()
-    return jsonify([{"id": str(o.id), "name": o.name} for o in organizers])
+    organiser = Organiser.query.all()
+    return jsonify([{"id": str(o.id), "name": o.name} for o in organiser])
 
 @app.post("/api/events")
 def create_event():
@@ -188,47 +184,13 @@ def delete_event(activity_id):
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
 
-@app.route("/register", methods=["GET", "POST"])
-def register():
-    """Handles user registration by verifying inputs and saving a new user to the database."""
-    # Forget any user_id
-    session.clear()
+# Page routes
 
-    #if user didnt submit form, i.e. just entered the page
-    if request.method != "POST":
-        return render_template("register.html")
-
-    #if user submitted the form
-    else:
-
-        #ensure username was submitted
-        if not request.form.get("username"):
-            return render_template("apology.html", top=403, bottom="must provide username")
-
-        # Ensure password was submitted
-        elif not request.form.get("password"):
-            return render_template("apology.html", top=403, bottom="must provide password")
-
-        # Ensure password confirmation was submitted
-        elif not request.form.get("confirmation"):
-            return render_template("apology.html", top=403, bottom="must confirm password")
-
-        # Ensure password and confirmation match
-        elif request.form.get("password") != request.form.get("confirmation"):
-            return render_template("apology.html", top=403, bottom="password must match confirmation")
-
-        # Query database for username
-        if User.query.filter_by(username=request.form.get("username")).first() is not None:
-            return render_template("apology.html", top=403, bottom="username must be unique")
-
-        else:
-            # save password hash and username into database
-            new_user = User(username=request.form.get("username"), password=generate_password_hash(request.form.get("password")))
-            db.session.add(new_user)
-            db.session.commit()
-
-        # Redirect user to home page
-        return redirect("/")
+@app.route("/", methods=["GET", "POST"])
+@login_required
+def index():
+    """Renders the main calendar page."""
+    return render_template("calendar.html")
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -272,3 +234,74 @@ def logout():
 
     # Redirect user to login form
     return redirect("/")
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    """Handles user registration by verifying inputs and saving a new user to the database."""
+    # Forget any user_id
+    session.clear()
+
+    #if user didnt submit form, i.e. just entered the page
+    if request.method != "POST":
+        return render_template("register.html")
+
+    #if user submitted the form
+    else:
+
+        #ensure username was submitted
+        if not request.form.get("username"):
+            return render_template("apology.html", top=403, bottom="must provide username")
+
+        # Ensure password was submitted
+        elif not request.form.get("password"):
+            return render_template("apology.html", top=403, bottom="must provide password")
+
+        # Ensure password confirmation was submitted
+        elif not request.form.get("confirmation"):
+            return render_template("apology.html", top=403, bottom="must confirm password")
+
+        # Ensure password and confirmation match
+        elif request.form.get("password") != request.form.get("confirmation"):
+            return render_template("apology.html", top=403, bottom="password must match confirmation")
+
+        # Query database for username
+        if User.query.filter_by(username=request.form.get("username")).first() is not None:
+            return render_template("apology.html", top=403, bottom="username must be unique")
+
+        else:
+            # save password hash and username into database
+            new_user = User(username=request.form.get("username"), password=generate_password_hash(request.form.get("password")))
+            db.session.add(new_user)
+            db.session.commit()
+
+        # Redirect user to home page
+        return redirect("/")
+
+@app.route("/organisatoren", methods=["GET", "POST"])
+def organisers():
+    """Menu page for creating and managing custom organisers of activities and promotion."""
+    #if user didnt submit form, i.e. just entered the page
+    if request.method != "POST":
+        return render_template("organisers.html")
+
+    #if user submitted the form
+    else:
+        return render_template("organisers.html")
+
+@app.route("/promotypes", methods=["GET", "POST"])
+def promotypes():
+    """Menu page for creating and managing custom types for promotional moments."""
+
+    return render_template("promotypes.html")
+
+@app.route("/kalenders", methods=["GET", "POST"])
+def calendars():
+    """Menu page for creating and managing custom kalendars for activities and promotion."""
+
+    return render_template("calendar_menu.html")
+
+@app.route("/promoschema", methods=["GET", "POST"])
+def schedule():
+    """Menu page for creating and editing a standard promo-schedule activities."""
+
+    return render_template("schedule.html")

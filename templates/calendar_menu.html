@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Search
+{% endblock %}
+
+{% block main %}
+    <form action="{{ url_for('index') }}" method="post">
+        <div class="form-group mb-5 mt-5">
+            <div class="mb-3">
+            <input autocomplete="off" autofocus class="form-control mx-auto w-auto" name="title" placeholder="Title" type="text">
+            </div>
+
+            <div class="mb-3">
+            <input autocomplete="off" class="form-control mx-auto w-auto" name="author" placeholder="Author" type="text">
+            </div>
+
+            <div class="mb-3">
+            <input autocomplete="off" class="form-control mx-auto w-auto" name="isbn" placeholder="ISBN" type="text">
+            </div>
+
+            <div>
+            <button class="btn btn-primary" type="submit">Opslaan</button>
+            </div>
+        </div>
+    </form>
+
+    {% if results %}
+    <div>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th class="text-start">Title</th>
+                    <th class="text-start">Author</th>
+                    <th class="text-start">Year</th>
+                    <th class="text-end">ISBN</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for i in results %}
+                <tr>
+                    <td class="text-start"><a href="{{url_for('book', isbn=i.isbn)}}">{{ i.title }}</td>
+                    <td class="text-start">{{ i.author }}</td>
+                    <td class="text-start">{{ i.year }}</td>
+                    <td class="text-end">{{ i.isbn }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+{% endblock %}

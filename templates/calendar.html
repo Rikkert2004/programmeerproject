@@ -243,9 +243,9 @@
 
         calendar.render();
 
-        // Fetch organizers and populate the dropdown with options from the database
-        fetch('/api/organizers').then(res => res.json()).then(organizers => {
-          organizers.forEach(org => {
+        // Fetch organiser and populate the dropdown with options from the database
+        fetch('/api/organiser').then(res => res.json()).then(organiser => {
+          organiser.forEach(org => {
             const option = document.createElement('option');
             option.value = org.id;
             option.textContent = org.name;
