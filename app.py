@@ -292,7 +292,9 @@ def organisers():
 def promotypes():
     """Menu page for creating and managing custom types for promotional moments."""
 
-    return render_template("promotypes.html")
+    colors: list[str] = ["#F4A6A6", "#F7C59F", "#F9E79F", "#B7E4C7", "#A9D6E5", "#AEB8FE", "#D7BDE2"]
+
+    return render_template("promotypes.html", colors=colors)
 
 @app.route("/kalenders", methods=["GET", "POST"])
 def calendars():

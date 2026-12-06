@@ -7,17 +7,11 @@
 {% block main %}
     <form action="{{ url_for('organisers') }}" method="post">
         <div class="form-group mb-5 mt-5">
-            <div class="mb-3">
-            <input autocomplete="off" autofocus class="form-control mx-auto w-auto" name="organiser" placeholder="Organisator" type="text">
-            </div>
+            <input autocomplete="off" autofocus class="mb-3 form-control mx-auto w-auto" name="organiser" placeholder="Organisator" type="text">
 
-            <div class="mb-3">
-            <input autocomplete="off" class="form-control mx-auto w-auto" name="slug" placeholder="Export-slug (optioneel)" type="text">
-            </div>
+            <input autocomplete="off" class="mb-3 form-control mx-auto w-auto" name="slug" placeholder="Export-slug (optioneel)" type="text">
 
-            <div>
             <button class="btn btn-primary" type="submit">Opslaan</button>
-            </div>
         </div>
     </form>
 

@@ -12,9 +12,9 @@ class Calendar(db.Model):
     __tablename__ = "calendars"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    name = db.Column(db.String, nullable=False)
     startdate = db.Column(db.String, nullable=False)
     enddate = db.Column(db.String, nullable=False)
-    # title = db.Column(db.String, nullable=False) voorals we meerdere per user opslaan
 
 class Organiser(db.Model):
     __tablename__ = "organisers"
@@ -33,19 +33,12 @@ class Activity(db.Model):
     enddate = db.Column(db.String, nullable=False)
     # locked?
 
-class Channel(db.Model):
-    __tablename__ = "channels"
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    title = db.Column(db.String, nullable=False)
-
 class Type(db.Model):
     """docstring test"""
     __tablename__ = "types"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     title = db.Column(db.String, nullable=False)
-    channel = db.Column(db.Integer, db.ForeignKey("channels.id"), nullable=False)
 
     mon = db.Column(db.Boolean, default=True, nullable=False)
     tue = db.Column(db.Boolean, default=True, nullable=False)
@@ -57,21 +50,20 @@ class Type(db.Model):
 
 class Promo(db.Model):
     """docstring test"""
+
     __tablename__ = "promos"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     activity = db.Column(db.Integer, db.ForeignKey("activities.id"), nullable=False)
-    channel = db.Column(db.Integer, db.ForeignKey("channels.id"), nullable=False)
     type = db.Column(db.Integer, db.ForeignKey("types.id"), nullable=False)
     date = db.Column(db.String, nullable=False)
 
 class Schedule(db.Model):
-    """ individual promos for ideal general
-    promoschedule of each user """
+    """individual promomoments for standard promoschedule.
+    1 schedule per user, multiple promomoments stored with same used_id"""
 
     __tablename__ = "schedules"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    channel = db.Column(db.Integer, db.ForeignKey("channels.id"), nullable=False)
     type = db.Column(db.Integer, db.ForeignKey("types.id"), nullable=False)
     days_ahead = db.Column(db.Integer, nullable=False)

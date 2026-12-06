@@ -1,21 +1,13 @@
+/* determine size of calendar, subtract header-menu thickness */
 #calendar {
     height:calc(90vh - 56px);
     width:95vw;
 }
 
-.grid-container {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 1rem;
-}
-
-.year-month-label,
-.year-day-header {
-  text-transform: uppercase;
-}
-
+/* emphasize month label in calendar */
 .year-month-label {
   font-weight: 700;
+  text-transform: uppercase;
 }
 
 .popup-overlay {
@@ -28,6 +20,7 @@
   box-shadow: 0 4px 6px rgba(0,0,0,0.1);
 }
 
+/* emphasize selected events on calendar  */
 div[role="listitem"] .selected-event {
     box-shadow: inset 0 0 0 1.5px rgba(0,0,0,0.75) !important;
 }

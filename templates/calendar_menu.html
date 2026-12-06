@@ -8,19 +8,21 @@
     <form action="{{ url_for('index') }}" method="post">
         <div class="form-group mb-5 mt-5">
             <div class="mb-3">
-            <input autocomplete="off" autofocus class="form-control mx-auto w-auto" name="title" placeholder="Title" type="text">
+                <input autocomplete="off" autofocus class="form-control mx-auto w-auto" name="name" placeholder="Naam" type="text">
             </div>
 
             <div class="mb-3">
-            <input autocomplete="off" class="form-control mx-auto w-auto" name="author" placeholder="Author" type="text">
+                <label class="form-label" for="start-date">Startdatum</label>
+                <input autocomplete="off" class="form-control mx-auto w-auto" name="startdate" type="date">
             </div>
 
             <div class="mb-3">
-            <input autocomplete="off" class="form-control mx-auto w-auto" name="isbn" placeholder="ISBN" type="text">
+                <label class="form-label" for="end-date">Einddatum</label>
+                <input autocomplete="off" class="form-control mx-auto w-auto" name="enddate" type="date">
             </div>
 
             <div>
-            <button class="btn btn-primary" type="submit">Opslaan</button>
+                <button class="btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
     </form>
