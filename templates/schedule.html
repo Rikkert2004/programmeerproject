@@ -5,23 +5,18 @@
 {% endblock %}
 
 {% block main %}
-    <form action="{{ url_for('organisers') }}" method="post">
-        <div class="form-group mb-5 mt-5">
-            <div class="mb-3">
-            <input autocomplete="off" autofocus class="form-control mx-auto w-auto" name="title" placeholder="Title" type="text">
-            </div>
+    <form action="{{ url_for('schedule') }}" method="post">
+        <div class="form-group m-5">
+            <div class="d-flex">
+                <h4 class="mx-2 text-nowrap">Promomoment toevoegen</h4>
 
-            <div class="mb-3">
-            <input autocomplete="off" class="form-control mx-auto w-auto" name="author" placeholder="Author" type="text">
-            </div>
+                <select class="mx-2 form-select" id="promotype" required>
+                  <option selected disabled value="">Promotype</option>
+                </select>
 
-            <div class="mb-3">
-            <input autocomplete="off" class="form-control mx-auto w-auto" name="isbn" placeholder="ISBN" type="text">
-            </div>
+                <input class="mx-2 form-control" name="amount" placeholder="Dagen vooraf" type="number" min="1" max="10" step="1" required>
 
-            <div>
-            <label></label>
-            <button class="btn btn-primary" type="submit">Opslaan</button>
+                <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
     </form>

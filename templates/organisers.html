@@ -6,12 +6,16 @@
 
 {% block main %}
     <form action="{{ url_for('organisers') }}" method="post">
-        <div class="form-group mb-5 mt-5">
-            <input autocomplete="off" autofocus class="mb-3 form-control mx-auto w-auto" name="organiser" placeholder="Organisator" type="text">
+        <div class="form-group m-5">
+            <div class="d-flex">
+                <h4 class="mx-2 text-nowrap">Organisator aanmaken</h4>
 
-            <input autocomplete="off" class="mb-3 form-control mx-auto w-auto" name="slug" placeholder="Export-slug (optioneel)" type="text">
+                <input required autocomplete="off" autofocus class="mx-2 form-control" name="organiser" placeholder="Organisator" type="text">
 
-            <button class="btn btn-primary" type="submit">Opslaan</button>
+                <input autocomplete="off" class="mx-2 form-control" name="slug" placeholder="Export-slug (optioneel)" type="text">
+
+                <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
+            </div>
         </div>
     </form>
 

@@ -19,6 +19,7 @@ class Calendar(db.Model):
 class Organiser(db.Model):
     __tablename__ = "organisers"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     name = db.Column(db.String, nullable=False)
     slug = db.Column(db.String, nullable=True)
 
@@ -34,7 +35,10 @@ class Activity(db.Model):
     # locked?
 
 class Type(db.Model):
-    """docstring test"""
+    """types for promotion moments as defined by the user. Stores specifications
+    such as file extension and dimensions. Also takes a color for organization
+    and saves which days of the week the event can and cannot occur."""
+
     __tablename__ = "types"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
@@ -49,7 +53,8 @@ class Type(db.Model):
     sun = db.Column(db.Boolean, default=True, nullable=False)
 
 class Promo(db.Model):
-    """docstring test"""
+    """promotion moments to be shown as events on the main calendar. Belongs to a user
+    and is attached to an activity."""
 
     __tablename__ = "promos"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)

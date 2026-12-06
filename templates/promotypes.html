@@ -5,17 +5,18 @@
 {% endblock %}
 
 {% block main %}
-    <form action="{{ url_for('index') }}" method="post">
-        <div class="form-group mx-5 mb-5 mt-5">
+    <form id="promotype-form" action="{{ url_for('promotypes') }}" method="post">
+        <div class="form-group m-5">
 
-            <div class="mb-3 mx-2 d-flex align-items-center">
-                <h4>Promotype aanmaken</h4>
+            <div class="mb-3 d-flex align-items-center justify-content-between">
+                <h4 class="mx-2 text-nowrap">Promotype aanmaken</h4>
 
+                <!-- color input -->
                 <fieldset class="mx-2 mb-1 d-flex" style="height:1rem;">
 
                     {% for color in colors %}
-                    <div class="form-check" style="min-height:1rem;height:1rem;line-height:0px;">
-                        <input class="form-check-input m-0"
+                    <div class="p-0 mx-2" style="min-height:1rem;height:1rem;line-height:0px;">
+                        <input required class="form-check-input m-0"
                             type="radio"
                             style="background-color:{{ color }};"
                             name="color"
@@ -24,22 +25,65 @@
                     {% endfor %}
 
                 </fieldset>
+
+                <!-- days of the week inputs -->
+                <div class="form-check mx-2">
+                    <input class="form-check-input" type="checkbox" id="monday" name="allowed-days">
+                    <label class="form-check-label" for="monday">MA</label>
+                </div>
+                <div class="form-check mx-2">
+                    <input class="form-check-input" type="checkbox" id="tuesday" name="allowed-days">
+                    <label class="form-check-label" for="tuesday">DI</label>
+                </div>
+                <div class="form-check mx-2">
+                    <input class="form-check-input" type="checkbox" id="wednesday" name="allowed-days">
+                    <label class="form-check-label" for="wednesday">WO</label>
+                </div>
+                <div class="form-check mx-2">
+                    <input class="form-check-input" type="checkbox" id="thursday" name="allowed-days">
+                    <label class="form-check-label" for="thursday">DO</label>
+                </div>
+                <div class="form-check mx-2">
+                    <input class="form-check-input" type="checkbox" id="friday" name="allowed-days">
+                    <label class="form-check-label" for="friday">VR</label>
+                </div>
+                <div class="form-check mx-2">
+                    <input class="form-check-input" type="checkbox" id="saturday" name="allowed-days">
+                    <label class="form-check-label" for="saturday">ZA</label>
+                </div>
+                <div class="form-check mx-2">
+                    <input class="form-check-input" type="checkbox" id="sunday" name="allowed-days">
+                    <label class="form-check-label" for="sunday">ZO</label>
+                </div>
             </div>
 
+            <!-- text inputs -->
             <div class="d-flex">
-                <input autocomplete="off" autofocus class="mx-2 form-control" name="title" placeholder="Naam" type="text">
+                <input required autocomplete="off" autofocus class="mx-2 form-control" name="title" placeholder="Naam" type="text">
 
-                <input autocomplete="off" class="mx-2 form-control" name="shortcode" placeholder="Afkorting" type="text">
+                <input required autocomplete="off" class="mx-2 form-control" name="shortcode" placeholder="Afkorting" type="text">
 
-                <input autocomplete="off" class="mx-2 form-control" name="filetype" placeholder="Bestandstype" type="text">
+                <input required autocomplete="off" class="mx-2 form-control" name="filetype" placeholder="Bestandstype" type="text">
 
-                <input autocomplete="off" class="mx-2 form-control" name="dimensions" placeholder="Afmetingen" type="text">
+                <input required autocomplete="off" class="mx-2 form-control" name="dimensions" placeholder="Afmetingen" type="text">
 
                 <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
 
     </form>
+
+    <!-- check if at least 1 day has been submitted -->
+    <script>
+    document.getElementById("promotype-form").addEventListener("submit", function (event) {
+        const checked = this.querySelector('input[name="allowed-days"]:checked');
+
+        if (!checked) {
+            event.preventDefault();
+            alert("Select at least one day of the week.");
+        }
+    });
+    </script>
 
     {% if results %}
     <div>

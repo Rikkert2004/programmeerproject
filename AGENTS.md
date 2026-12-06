@@ -2,7 +2,7 @@
 
 ## What this project is
 
-A Flask web app for planning and generating promotional schedules for student association events. Users manage activities on a year-planning calendar, define promotion channels/types, and auto-generate promotion schedules with deadlines. Still in early development (auth + calendar UI done, promo generation not yet implemented).
+A Flask web app for planning and generating promotional schedules for student association events. Users manage activities on a year-planning calendar, define promotion types, and auto-generate promotion schedules with deadlines. Still in early development (auth + calendar UI done, promo generation not yet implemented).
 
 ## Rules about code
 
@@ -47,7 +47,7 @@ python3 -m flask --debug run
 |---|---|
 | `app.py` | Main Flask app: routes, auth (`/`, `/login`, `/register`, `/logout`), `/api/events` stub |
 | `tables.py` | SQLAlchemy models: `User`, `Calendar`, `Activity`, `Channel`, `Type`, `Promo`, `Schedule`. `db` object is created here and imported elsewhere. |
-| `create.py` | Run once (or after model changes) to call `db.create_all()` |
+| `db.restart.py` | Run once (or after model changes to reset) to call `db.create_all()` |
 | `templates/` | Jinja2 templates using Bootstrap 5.1. `layout.html` is the base; `calendar.html` uses FullCalendar 7.x (Monarch theme, Dutch locale) |
 | `static/styles.css` | Custom CSS (FullCalendar theme overrides) |
 | `image.py`, `transcribe.py` | Utility scripts using UvA's OpenAI-compatible proxy (`llmproxy.uva.nl`). Read API key from `~/.config/opencode/opencode.json`. Not part of the web app. |

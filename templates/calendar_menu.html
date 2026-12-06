@@ -5,24 +5,20 @@
 {% endblock %}
 
 {% block main %}
-    <form action="{{ url_for('index') }}" method="post">
-        <div class="form-group mb-5 mt-5">
-            <div class="mb-3">
-                <input autocomplete="off" autofocus class="form-control mx-auto w-auto" name="name" placeholder="Naam" type="text">
-            </div>
+    <form action="{{ url_for('calendars') }}" method="post">
+        <div class="form-group m-5">
+            <div class="d-flex align-items-center">
+                <h4 class="mx-2 text-nowrap">Kalender aanmaken</h4>
 
-            <div class="mb-3">
-                <label class="form-label" for="start-date">Startdatum</label>
-                <input autocomplete="off" class="form-control mx-auto w-auto" name="startdate" type="date">
-            </div>
+                <input autocomplete="off" autofocus class="mx-2 form-control" name="name" placeholder="Naam" type="text">
 
-            <div class="mb-3">
-                <label class="form-label" for="end-date">Einddatum</label>
-                <input autocomplete="off" class="form-control mx-auto w-auto" name="enddate" type="date">
-            </div>
+                <label style="margin-left:1rem;" for="startdate">Start</label>
+                <input autocomplete="off" class="mx-2 form-control" id="startdate" name="startdate" type="date">
 
-            <div>
-                <button class="btn btn-primary" type="submit">Opslaan</button>
+                <label style="margin-left:1rem;" for="enddate">Einde</label>
+                <input autocomplete="off" class="mx-2 form-control" id="enddate" name="enddate" type="date">
+
+                <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
     </form>

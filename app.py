@@ -280,13 +280,11 @@ def register():
 @app.route("/organisatoren", methods=["GET", "POST"])
 def organisers():
     """Menu page for creating and managing custom organisers of activities and promotion."""
-    #if user didnt submit form, i.e. just entered the page
-    if request.method != "POST":
-        return render_template("organisers.html")
-
     #if user submitted the form
-    else:
-        return render_template("organisers.html")
+    if request.method == "POST":
+
+
+    return render_template("organisers.html")
 
 @app.route("/promotypes", methods=["GET", "POST"])
 def promotypes():
