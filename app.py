@@ -309,13 +309,13 @@ def remove_organiser():
     """Removes given organiser from database."""
 
     #check and store data submission
-    if not (organiser := request.form.get("organiser")):
+    if not (organiser_id := request.form.get("organiser_id")):
         flash("Error: Geen organisator ontvangen")
 
-    new_organiser = Organiser.query.filter_by(name=organiser).first()
+    del_organiser = Organiser.query.filter_by(id=organiser_id).first()
 
     try:
-        db.session.delete(new_organiser)
+        db.session.delete(del_organiser)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -332,32 +332,40 @@ def promotypes():
         #check and store data submission
         if not (title := request.form.get("title")):
             flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
+            return redirect(url_for("promotypes"))
 
         if not (shortcode := request.form.get("shortcode")):
             flash("Error: Geen data ontvangen voor invulveld 'Afkorting'.")
-
-        if not (filetype := request.form.get("filetype")):
-            flash("Error: Geen data ontvangen voor invulveld 'Bestandstype'.")
-
-        if not (dimensions := request.form.get("dimensions")):
-            flash("Error: Geen data ontvangen voor invulveld 'Afmetingen'.")
+            return redirect(url_for("promotypes"))
 
         if not (color := request.form.get("color")):
             flash("Error: Geen data ontvangen voor keuze 'Kleur'.")
+            return redirect(url_for("promotypes"))
+
+        if not (filetype := request.form.get("filetype")):
+            flash("Error: Geen data ontvangen voor invulveld 'Bestandstype'.")
+            return redirect(url_for("promotypes"))
+
+        if not (dimensions := request.form.get("dimensions")):
+            flash("Error: Geen data ontvangen voor invulveld 'Afmetingen'.")
+            return redirect(url_for("promotypes"))
 
         if not (allowed_days := request.form.getlist("allowed-days")):
             flash("Error: Geen data ontvangen voor checkboxes 'Dagen van de week'.")
+            return redirect(url_for("promotypes"))
 
-        print(allowed_days)
-
+        word_limit = request.form.get("word_limit")
+        if word_limit == '':
+            word_limit = None;
 
         new_promotype = Type(
             user_id=session["user_id"],
             title=title,
             shortcode=shortcode,
+            color=color,
             filetype=filetype,
             dimensions=dimensions,
-            color=color,
+            word_limit=word_limit,
 
             mon="mon" in allowed_days,
             tue="tue" in allowed_days,
@@ -373,11 +381,30 @@ def promotypes():
 
         return redirect(url_for("promotypes"))
 
-    #render existing orgs in a list under creation form
-    #users_orgs = Organiser.query.filter_by(user_id=session["user_id"]).all()
+    #render existing promotypes in a list under creation form
+    users_promotypes = Type.query.filter_by(user_id=session["user_id"]).all()
 
 
-    return render_template("promotypes.html", colors=colors)
+    return render_template("promotypes.html", colors=colors, type_list=users_promotypes)
+
+@app.route("/remove_promotype", methods=["POST"])
+def remove_promotype():
+    """Removes given promotype from database."""
+
+    #check and store data submission
+    if not (promotype_id := request.form.get("promotype_id")):
+        flash("Error: Geen promotype ontvangen")
+
+    del_promotype = Type.query.filter_by(id=promotype_id).first()
+
+    try:
+        db.session.delete(del_promotype)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("Promotype heeft promomomenten dus kan niet verwijderd worden.")
+
+    return redirect(url_for("promotypes"))
 
 @app.route("/kalenders", methods=["GET", "POST"])
 def calendars():

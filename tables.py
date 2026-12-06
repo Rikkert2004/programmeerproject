@@ -43,9 +43,10 @@ class Type(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     title = db.Column(db.String, nullable=False)
     shortcode = db.Column(db.String, nullable=False)
+    color = db.Column(db.String, nullable=False)
     filetype = db.Column(db.String, nullable=False)
     dimensions = db.Column(db.String, nullable=False)
-    color = db.Column(db.String, nullable=False)
+    word_limit = db.Column(db.Integer, nullable=True)
 
     mon = db.Column(db.Boolean, default=True, nullable=False)
     tue = db.Column(db.Boolean, default=True, nullable=False)

@@ -61,11 +61,13 @@
             <div class="d-flex">
                 <input required autocomplete="off" autofocus class="mx-2 form-control" name="title" placeholder="Naam" type="text">
 
-                <input required autocomplete="off" class="mx-2 form-control" name="shortcode" placeholder="Afkorting" type="text">
+                <input required autocomplete="off" class="mx-2 form-control" style="max-width:100px;" name="shortcode" placeholder="Afkorting" type="text">
 
-                <input required autocomplete="off" class="mx-2 form-control" name="filetype" placeholder="Bestandstype" type="text">
+                <input required autocomplete="off" class="mx-2 form-control" name="filetype" placeholder="png/pdf/mp4" type="text">
 
                 <input required autocomplete="off" class="mx-2 form-control" name="dimensions" placeholder="1080x1920" type="text">
+
+                <input autocomplete="off" class="mx-2 form-control" style="min-width:280px;" name="word_limit" placeholder="Woordenlimiet (leeg = geen tekst)" type="number" min="1" max="1000" step="1">
 
                 <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
@@ -85,25 +87,47 @@
     });
     </script>
 
-    {% if results %}
-    <div>
-        <table class="table table-striped">
+    {% if type_list %}
+    <div class="px-5" style="width:100%;">
+        <table class="mx-2 table table-striped">
+
             <thead>
                 <tr>
-                    <th class="text-start">Title</th>
-                    <th class="text-start">Author</th>
-                    <th class="text-start">Year</th>
-                    <th class="text-end">ISBN</th>
+                    <th class="text-start table-padding" colspan="3">Promotypes</th>
+                    <th class="text-start table-padding">Bestandstype</th>
+                    <th class="text-start table-padding">Afmetingen</th>
+                    <th class="text-start">Woordenlimiet</th>
+                    <th class="text-end table-padding">Mogelijke dagen&nbsp;</th>
                 </tr>
             </thead>
 
             <tbody>
-                {% for i in results %}
+                {% for type in type_list %}
                 <tr>
-                    <td class="text-start"><a href="{{url_for('book', isbn=i.isbn)}}">{{ i.title }}</td>
-                    <td class="text-start">{{ test }}</td>
-                    <td class="text-start">{{ i.year }}</td>
-                    <td class="text-end">{{ i.isbn }}</td>
+                    <td class="text-start">
+                        <div class="color-swatch" style="background-color:{{ type.color }};"></div>
+                    </td>
+                    <td class="text-start text-nowrap px-0">({{ type.shortcode }})</td>
+                    <td class="text-start text-nowrap table-padding">{{ type.title }}</td>
+                    <td class="text-start text-nowrap table-padding">{{ type.filetype }}</td>
+                    <td class="text-start text-nowrap table-padding">{{ type.dimensions }}</td>
+                    <td class="text-start text-nowrap">
+                        {% if type.word_limit %} {{ type.word_limit }} {% else %} geen tekst {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap table-padding">
+                        {% if type.mon %} MA&nbsp; {% else %} <s>MA</s>&nbsp; {% endif %}
+                        {% if type.tue %} DI&nbsp; {% else %} <s>DI</s>&nbsp; {% endif %}
+                        {% if type.wed %} WO&nbsp; {% else %} <s>WO</s>&nbsp; {% endif %}
+                        {% if type.thu %} DO&nbsp; {% else %} <s>DO</s>&nbsp; {% endif %}
+                        {% if type.fri %} VR&nbsp; {% else %} <s>VR</s>&nbsp; {% endif %}
+                        {% if type.sat %} ZA&nbsp; {% else %} <s>ZA</s>&nbsp; {% endif %}
+                        {% if type.sun %} ZO&nbsp; {% else %} <s>ZO</s>&nbsp; {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <form action="{{ url_for('remove_promotype') }}" method="POST">
+                          <button class="btn btn-danger x-button" name="promotype_id" value={{ type.id }} type="submit">x</button>
+                        </form>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>

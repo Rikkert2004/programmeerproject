@@ -28,7 +28,7 @@
                     <td class="text-start">{{ org.name }}</td>
                     <td class="text-end">
                         <form action="{{ url_for('remove_organiser') }}" method="POST">
-                          <button class="btn btn-danger x-button" name="organiser" value={{ org.name }} type="submit">x</button>
+                          <button class="btn btn-danger x-button" name="organiser_id" value={{ org.id }} type="submit">x</button>
                         </form>
                     </td>
                 </tr>
