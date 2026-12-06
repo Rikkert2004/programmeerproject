@@ -50,15 +50,14 @@
             </div>
         </nav>
 
+
         {% if get_flashed_messages() %}
-            <header>
-                <div class="alert alert-primary mb-0 text-center" role="alert">
-                    {{ get_flashed_messages() | join(" ") }}
-                </div>
-            </header>
+            <script>
+              alert({{ get_flashed_messages() | tojson }});
+            </script>
         {% endif %}
 
-        <main class="p-0 mt-3 text-center" style="width:100vw;max-width:100vw;">
+        <main class="p-0 mt-3 text-center d-flex flex-column align-items-center" style="width:100vw;max-width:100vw;">
             {% block main %}{% endblock %}
         </main>
 

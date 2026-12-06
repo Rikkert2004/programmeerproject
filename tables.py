@@ -21,7 +21,6 @@ class Organiser(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     name = db.Column(db.String, nullable=False)
-    slug = db.Column(db.String, nullable=True)
 
 class Activity(db.Model):
     __tablename__ = "activities"
@@ -43,6 +42,10 @@ class Type(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     title = db.Column(db.String, nullable=False)
+    shortcode = db.Column(db.String, nullable=False)
+    filetype = db.Column(db.String, nullable=False)
+    dimensions = db.Column(db.String, nullable=False)
+    color = db.Column(db.String, nullable=False)
 
     mon = db.Column(db.Boolean, default=True, nullable=False)
     tue = db.Column(db.Boolean, default=True, nullable=False)
@@ -72,3 +75,4 @@ class Schedule(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     type = db.Column(db.Integer, db.ForeignKey("types.id"), nullable=False)
     days_ahead = db.Column(db.Integer, nullable=False)
+    comment = db.Column(db.String, nullable=True)

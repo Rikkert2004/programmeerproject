@@ -1,14 +1,17 @@
 import os
+from sqlite3 import IntegrityError
 import requests
 from datetime import datetime, timedelta
 
 from flask import *
 from flask_session import Session
 from sqlalchemy import create_engine, and_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import scoped_session, sessionmaker
 from werkzeug.security import check_password_hash, generate_password_hash
 from functools import wraps
 from tables import *
+
 
 
 
@@ -39,6 +42,10 @@ def login_required(f):
             return redirect("/login")
         return f(*args, **kwargs)
     return decorated_function
+
+# Global variables
+
+colors: list[str] = ["#F4A6A6", "#F7C59F", "#F9E79F", "#B7E4C7", "#A9D6E5", "#AEB8FE", "#D7BDE2"]
 
 # API routes
 
@@ -283,14 +290,92 @@ def organisers():
     #if user submitted the form
     if request.method == "POST":
 
+        #check and store data submission
+        if not (organiser := request.form.get("organiser")):
+            flash("Error: Geen data ontvangen voor invulveld 'Organisator'.")
 
-    return render_template("organisers.html")
+        new_organiser = Organiser(user_id=session["user_id"], name=organiser)
+        db.session.add(new_organiser)
+        db.session.commit()
+
+        return redirect(url_for("organisers"))
+
+    #render existing orgs in a list under creation form
+    users_orgs = Organiser.query.filter_by(user_id=session["user_id"]).all()
+    return render_template("organisers.html", org_list=users_orgs)
+
+@app.route("/remove_organiser", methods=["POST"])
+def remove_organiser():
+    """Removes given organiser from database."""
+
+    #check and store data submission
+    if not (organiser := request.form.get("organiser")):
+        flash("Error: Geen organisator ontvangen")
+
+    new_organiser = Organiser.query.filter_by(name=organiser).first()
+
+    try:
+        db.session.delete(new_organiser)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("Organisator heeft activiteiten dus kan niet verwijderd worden.")
+
+    return redirect(url_for("organisers"))
 
 @app.route("/promotypes", methods=["GET", "POST"])
 def promotypes():
-    """Menu page for creating and managing custom types for promotional moments."""
+    """Menu page for creating and managing custom types for promotion moments."""
+    #if user submitted the form
+    if request.method == "POST":
 
-    colors: list[str] = ["#F4A6A6", "#F7C59F", "#F9E79F", "#B7E4C7", "#A9D6E5", "#AEB8FE", "#D7BDE2"]
+        #check and store data submission
+        if not (title := request.form.get("title")):
+            flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
+
+        if not (shortcode := request.form.get("shortcode")):
+            flash("Error: Geen data ontvangen voor invulveld 'Afkorting'.")
+
+        if not (filetype := request.form.get("filetype")):
+            flash("Error: Geen data ontvangen voor invulveld 'Bestandstype'.")
+
+        if not (dimensions := request.form.get("dimensions")):
+            flash("Error: Geen data ontvangen voor invulveld 'Afmetingen'.")
+
+        if not (color := request.form.get("color")):
+            flash("Error: Geen data ontvangen voor keuze 'Kleur'.")
+
+        if not (allowed_days := request.form.getlist("allowed-days")):
+            flash("Error: Geen data ontvangen voor checkboxes 'Dagen van de week'.")
+
+        print(allowed_days)
+
+
+        new_promotype = Type(
+            user_id=session["user_id"],
+            title=title,
+            shortcode=shortcode,
+            filetype=filetype,
+            dimensions=dimensions,
+            color=color,
+
+            mon="mon" in allowed_days,
+            tue="tue" in allowed_days,
+            wed="wed" in allowed_days,
+            thu="thu" in allowed_days,
+            fri="fri" in allowed_days,
+            sat="sat" in allowed_days,
+            sun="sun" in allowed_days,
+        )
+
+        db.session.add(new_promotype)
+        db.session.commit()
+
+        return redirect(url_for("promotypes"))
+
+    #render existing orgs in a list under creation form
+    #users_orgs = Organiser.query.filter_by(user_id=session["user_id"]).all()
+
 
     return render_template("promotypes.html", colors=colors)
 

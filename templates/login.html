@@ -7,17 +7,11 @@
 {% block main %}
     <form action="/login" method="post">
         <div class="form-group">
-            <h2 class="mb-3">
-                Promoplan
-            </h2>
+            <h2 class="mb-3">Promoplan</h2>
 
-            <div class="mb-3">
-                <input required autocomplete="off" autofocus class="form-control mx-auto w-auto" id="username" name="username" placeholder="Username" type="text">
-            </div>
+            <input required autocomplete="off" autofocus class="mb-3 form-control mx-auto w-auto" id="username" name="username" placeholder="Gebruikersnaam" type="text">
 
-            <div class="mb-3">
-                <input required class="form-control mx-auto w-auto" id="password" name="password" placeholder="Password" type="password">
-            </div>
+            <input required class="mb-3 form-control mx-auto w-auto" id="password" name="password" placeholder="Wachtwoord" type="password">
 
             <button class="btn btn-primary" type="submit">Log In</button>
 

@@ -5,35 +5,32 @@
 {% endblock %}
 
 {% block main %}
-    <form action="{{ url_for('organisers') }}" method="post">
-        <div class="form-group m-5">
+    <form action="{{ url_for('organisers') }}" method="post" class="w-auto">
+        <div class="form-group mt-5 mb-5">
             <div class="d-flex">
                 <h4 class="mx-2 text-nowrap">Organisator aanmaken</h4>
 
                 <input required autocomplete="off" autofocus class="mx-2 form-control" name="organiser" placeholder="Organisator" type="text">
-
-                <input autocomplete="off" class="mx-2 form-control" name="slug" placeholder="Export-slug (optioneel)" type="text">
 
                 <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
     </form>
 
-    {% if organisers %}
-    <div>
+    {% if org_list %}
+    <div class="w-auto" style="min-width:200px;">
         <table class="table table-striped">
-            <thead>
-                <tr>
-                    <th class="text-start">Organisator</th>
-                    <th class="text-end">Export-slug</th>
-                </tr>
-            </thead>
+
 
             <tbody>
-                {% for i in organisers %}
+                {% for org in org_list %}
                 <tr>
-                    <td class="text-start">{{ i.name }}</td>
-                    <td class="text-end">{{ i.slug }}</td>
+                    <td class="text-start">{{ org.name }}</td>
+                    <td class="text-end">
+                        <form action="{{ url_for('remove_organiser') }}" method="POST">
+                          <button class="btn btn-danger x-button" name="organiser" value={{ org.name }} type="submit">x</button>
+                        </form>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>

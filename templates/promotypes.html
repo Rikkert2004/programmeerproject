@@ -5,7 +5,7 @@
 {% endblock %}
 
 {% block main %}
-    <form id="promotype-form" action="{{ url_for('promotypes') }}" method="post">
+    <form id="promotype-form" action="{{ url_for('promotypes') }}" method="post" class="vw-100">
         <div class="form-group m-5">
 
             <div class="mb-3 d-flex align-items-center justify-content-between">
@@ -28,31 +28,31 @@
 
                 <!-- days of the week inputs -->
                 <div class="form-check mx-2">
-                    <input class="form-check-input" type="checkbox" id="monday" name="allowed-days">
+                    <input class="form-check-input" type="checkbox" id="monday" name="allowed-days" value="mon">
                     <label class="form-check-label" for="monday">MA</label>
                 </div>
                 <div class="form-check mx-2">
-                    <input class="form-check-input" type="checkbox" id="tuesday" name="allowed-days">
+                    <input class="form-check-input" type="checkbox" id="tuesday" name="allowed-days" value="tue">
                     <label class="form-check-label" for="tuesday">DI</label>
                 </div>
                 <div class="form-check mx-2">
-                    <input class="form-check-input" type="checkbox" id="wednesday" name="allowed-days">
+                    <input class="form-check-input" type="checkbox" id="wednesday" name="allowed-days" value="wed">
                     <label class="form-check-label" for="wednesday">WO</label>
                 </div>
                 <div class="form-check mx-2">
-                    <input class="form-check-input" type="checkbox" id="thursday" name="allowed-days">
+                    <input class="form-check-input" type="checkbox" id="thursday" name="allowed-days" value="thu">
                     <label class="form-check-label" for="thursday">DO</label>
                 </div>
                 <div class="form-check mx-2">
-                    <input class="form-check-input" type="checkbox" id="friday" name="allowed-days">
+                    <input class="form-check-input" type="checkbox" id="friday" name="allowed-days" value="fri">
                     <label class="form-check-label" for="friday">VR</label>
                 </div>
                 <div class="form-check mx-2">
-                    <input class="form-check-input" type="checkbox" id="saturday" name="allowed-days">
+                    <input class="form-check-input" type="checkbox" id="saturday" name="allowed-days" value="sat">
                     <label class="form-check-label" for="saturday">ZA</label>
                 </div>
                 <div class="form-check mx-2">
-                    <input class="form-check-input" type="checkbox" id="sunday" name="allowed-days">
+                    <input class="form-check-input" type="checkbox" id="sunday" name="allowed-days" value="sun">
                     <label class="form-check-label" for="sunday">ZO</label>
                 </div>
             </div>
@@ -65,7 +65,7 @@
 
                 <input required autocomplete="off" class="mx-2 form-control" name="filetype" placeholder="Bestandstype" type="text">
 
-                <input required autocomplete="off" class="mx-2 form-control" name="dimensions" placeholder="Afmetingen" type="text">
+                <input required autocomplete="off" class="mx-2 form-control" name="dimensions" placeholder="1080x1920" type="text">
 
                 <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>

@@ -5,16 +5,10 @@
 {% endblock %}
 
 {% block main %}
-    <form action="/register" method="post">
-        <div class="mb-3">
-            <input required autocomplete="off" autofocus class="form-control mx-auto w-auto" id="username" name="username" placeholder="Username" type="text">
-        </div>
-        <div class="mb-3">
-            <input required class="form-control mx-auto w-auto" id="password" name="password" placeholder="Password" type="password">
-        </div>
-        <div class="mb-3">
-            <input required class="form-control mx-auto w-auto" id="confirmation" name="confirmation" placeholder="Confirm Password" type="password">
-        </div>
+    <form class="mt-5" action="/register" method="post">
+        <input required autocomplete="off" autofocus class="mb-3 form-control mx-auto w-auto" id="username" name="username" placeholder="Gebruikersnaam" type="text">
+        <input required class="mb-3 form-control mx-auto w-auto" id="password" name="password" placeholder="Wachtwoord" type="password">
+        <input required class="mb-3 form-control mx-auto w-auto" id="confirmation" name="confirmation" placeholder="Herhaal wachtwoord" type="password">
         <button class="btn btn-primary" type="submit">Register</button>
     </form>
 {% endblock %}
