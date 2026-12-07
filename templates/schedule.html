@@ -29,20 +29,19 @@
         <table class="table table-striped">
             <thead>
                 <tr>
-                    <th class="text-start" colspan="3">Promotype</th>
-                    <th class="text-end table-padding">Dagen vooraf</th>
+                    <th class="text-start table-padding" colspan="2">Promotype</th>
+                    <th class="text-start" colspan="2">Dagen vooraf</th>
                 </tr>
             </thead>
 
             <tbody>
                 {% for promo, type in schedule %}
                 <tr>
-                    <td class="text-start">
+                    <td class="text-start" style="width:2.5rem;">
                         <div class="color-swatch" style="background-color:{{ type.color }};"></div>
                     </td>
-                    <td class="text-start text-nowrap px-0">({{ type.shortcode }})</td>
-                    <td class="text-start text-nowrap table-padding">{{ type.title }}</td>
-                    <td class="text-end table-padding">{{ promo.days_ahead }}</td>
+                    <td class="text-start text-nowrap px-0 table-padding">({{ type.shortcode }})</td>
+                    <td class="text-start table-padding">{{ promo.days_ahead }}</td>
                     <td class="text-end">
                         <form action="{{ url_for('remove_scheduled') }}" method="POST">
                           <button class="btn btn-danger x-button" name="scheduled_id" value={{ promo.id }} type="submit">x</button>
