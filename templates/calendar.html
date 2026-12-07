@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 
 {% block title %}
-    Calendar
+    Kalender
 {% endblock %}
 
 {% block main %}
@@ -15,7 +15,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/global.js"></script>
 
-    <div id="calendar"></div>
+    <div id="calendar" style="visibility: hidden;"></div>
 
     <!-- Event Creation Popup -->
     <div id="event-popup-overlay" class="popup-overlay">
@@ -46,10 +46,8 @@
       const deleteBtn = document.getElementById('delete-btn');
       const popupOverlay = document.getElementById('event-popup-overlay');
 
-      /**
-       * Opens the event popup and populates it with the provided details.
-       * If an eventId is provided, it shows the delete button for editing mode.
-       */
+      /** Opens the event popup and populates it with the provided details.
+       * If an eventId is provided, it shows the delete button for editing mode. */
       function openPopup(start, end, eventId = null, title = '', organiserId = null) {
         popupOverlay.style.display = 'flex';
         form.dataset.start = start;
@@ -202,6 +200,43 @@
           saveEvent(info.event.id, info.event.startStr, info.event.endStr);
         }
 
+        /** Store calendar scroll progress for next load */
+        let calendarScrollInitialized = false;
+
+        function rememberCalendarScroll() {
+            const calendarDiv = document.getElementById("calendar");
+
+            // Find the first element with a vertical scrollbar.
+            const scroller = [calendarDiv, ...calendarDiv.querySelectorAll("*")]
+                .find(element => {
+                    const overflow = getComputedStyle(element).overflowY;
+                    return ["auto", "scroll"].includes(overflow)
+                        && element.scrollHeight > element.clientHeight;
+                });
+
+            if (!scroller) {
+                console.log("Calendar scrollbar not found");
+                calendarDiv.style.visibility = "visible"; // Show it even if no scroller exists
+                return;
+            }
+
+            calendarScrollInitialized = true; // Add this
+
+            // Restore the previous position.
+            const savedPosition = localStorage.getItem("calendarScrollTop");
+            if (savedPosition !== null) {
+                scroller.scrollTop = Number(savedPosition);
+            }
+
+            // Show it after the position has been restored.
+            calendarDiv.style.visibility = "visible";
+
+            // Save the position whenever it changes.
+            scroller.addEventListener("scroll", () => {
+                localStorage.setItem("calendarScrollTop", scroller.scrollTop);
+            });
+        }
+
         // Initialize and render the FullCalendar instance with custom settings
         window.calendar = new FullCalendar.Calendar(
           document.getElementById("calendar"),
@@ -223,6 +258,16 @@
               info.text !== info.dayNumberText ? "year-month-label" : "",
             dayHeaderInnerClass: "year-day-header", // set class of month label for custom styling
             events: {{ url_for("events_api") | tojson }}, // take events from API
+
+            // Loads previous scrollbar progress
+            loading(isLoading) {
+                if (!isLoading) {
+                    // Give the calendar time to update its layout.
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(rememberCalendarScroll);
+                    });
+                }
+            },
 
             // Interaction options
             selectable: true,    // enable selecting multiple days

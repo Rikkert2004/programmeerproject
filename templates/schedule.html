@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 
 {% block title %}
-    Search
+    Schema
 {% endblock %}
 
 {% block main %}
@@ -10,36 +10,45 @@
             <div class="d-flex">
                 <h4 class="mx-2 text-nowrap">Promomoment toevoegen</h4>
 
-                <select class="mx-2 form-select" id="promotype" required>
-                  <option selected disabled value="">Promotype</option>
+                <select class="mx-2 form-select" name="promotype" required>
+                    <option selected disabled value="">Promotype</option>
+                    {% for type in promotypes %}
+                        <option value="{{ type.id }}">{{ type.title }}</option>
+                    {% endfor %}
                 </select>
 
-                <input class="mx-2 form-control" name="days_before" placeholder="Dagen vooraf" type="number" min="1" max="10" step="1" required>
+                <input class="mx-2 form-control" name="days_ahead" placeholder="Minimum dagen vooraf" type="number" min="1" max="500" step="1" required>
 
                 <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
     </form>
 
-    {% if results %}
+    {% if schedule %}
     <div>
         <table class="table table-striped">
             <thead>
                 <tr>
-                    <th class="text-start">Title</th>
-                    <th class="text-start">Author</th>
-                    <th class="text-start">Year</th>
-                    <th class="text-end">ISBN</th>
+                    <th class="text-start" colspan="3">Promotype</th>
+                    <th class="text-end table-padding">Dagen vooraf</th>
                 </tr>
             </thead>
 
             <tbody>
-                {% for i in results %}
+                {% for promo, type in schedule %}
                 <tr>
-                    <td class="text-start"><a href="{{url_for('book', isbn=i.isbn)}}">{{ i.title }}</td>
-                    <td class="text-start">{{ i.author }}</td>
-                    <td class="text-start">{{ i.year }}</td>
-                    <td class="text-end">{{ i.isbn }}</td>
+                    <td class="text-start">
+                        <div class="color-swatch" style="background-color:{{ type.color }};"></div>
+                    </td>
+                    <td class="text-start text-nowrap px-0">({{ type.shortcode }})</td>
+                    <td class="text-start text-nowrap table-padding">{{ type.title }}</td>
+                    <td class="text-end table-padding">{{ promo.days_ahead }}</td>
+                    <td class="text-end">
+                        <form action="{{ url_for('remove_scheduled') }}" method="POST">
+                          <button class="btn btn-danger x-button" name="scheduled_id" value={{ promo.id }} type="submit">x</button>
+                        </form>
+                    </td>
+
                 </tr>
                 {% endfor %}
             </tbody>

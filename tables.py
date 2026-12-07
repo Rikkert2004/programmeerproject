@@ -76,4 +76,3 @@ class Schedule(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     type = db.Column(db.Integer, db.ForeignKey("types.id"), nullable=False)
     days_ahead = db.Column(db.Integer, nullable=False)
-    comment = db.Column(db.String, nullable=True)

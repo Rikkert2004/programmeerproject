@@ -32,7 +32,7 @@ div[role="listitem"] .selected-event {
     width:16px;
     height:16px;
     line-height:2px;
-    margin-bottom:2px;
+    margin-bottom:4px;
 }
 
 /* little circular indicator for promotype color */

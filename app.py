@@ -293,6 +293,7 @@ def organisers():
         #check and store data submission
         if not (organiser := request.form.get("organiser")):
             flash("Error: Geen data ontvangen voor invulveld 'Organisator'.")
+            return redirect(url_for("organisers"))
 
         new_organiser = Organiser(user_id=session["user_id"], name=organiser)
         db.session.add(new_organiser)
@@ -402,7 +403,7 @@ def remove_promotype():
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        flash("Promotype heeft promomomenten dus kan niet verwijderd worden.")
+        flash("Promotype heeft promomomenten of staat in je schema dus kan niet verwijderd worden.")
 
     return redirect(url_for("promotypes"))
 
@@ -415,5 +416,47 @@ def calendars():
 @app.route("/promoschema", methods=["GET", "POST"])
 def schedule():
     """Menu page for creating and editing a standard promo-schedule activities."""
+    #if user submitted the form
+    if request.method == "POST":
 
-    return render_template("schedule.html")
+        #check and store data submission
+        if not (scheduled_type_id := request.form.get("promotype")):
+            flash("Error: Geen data ontvangen voor invulveld 'Promotype'.")
+            return redirect(url_for("schedule"))
+
+        if not (days_ahead := request.form.get("days_ahead")):
+            flash("Error: Geen data ontvangen voor invulveld 'Minimum dagen vooraf'.")
+            return redirect(url_for("schedule"))
+
+        new_scheduled_promo = Schedule(user_id=session["user_id"], type=scheduled_type_id, days_ahead=days_ahead)
+
+        db.session.add(new_scheduled_promo)
+        db.session.commit()
+
+        return redirect(url_for("schedule"))
+
+    #query existing schedule to render in a list under creation form
+    users_schedule = db.session.query(Schedule, Type).filter(and_(
+        Schedule.type == Type.id,
+        Schedule.user_id == session["user_id"]
+    )).all()
+
+    #query existing promotypes for the dropdown menu in the form
+    users_promotypes = Type.query.filter_by(user_id=session["user_id"]).all()
+
+    return render_template("schedule.html", schedule=users_schedule, promotypes=users_promotypes)
+
+@app.route("/remove_scheduled", methods=["POST"])
+def remove_scheduled():
+    """Removes given organiser from database."""
+
+    #check and store data submission
+    if not (scheduled_id := request.form.get("scheduled_id")):
+        flash("Error: Geen gepland promomoment ontvangen")
+
+    del_scheduled = Schedule.query.filter_by(id=scheduled_id).first()
+
+    db.session.delete(del_scheduled)
+    db.session.commit()
+
+    return redirect(url_for("schedule"))
