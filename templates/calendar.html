@@ -17,7 +17,7 @@
 
     <div id="calendar" style="visibility: hidden;"></div>
 
-    <!-- Event Creation Popup -->
+    <!-- Event (Activity) Creation Popup -->
     <div id="event-popup-overlay" class="popup-overlay">
       <div class="popup-content" onclick="event.stopPropagation()">
         <form id="event-form">
@@ -38,6 +38,28 @@
       </div>
     </div>
 
+    <!-- Promo Moment Creation Popup -->
+    <div id="promo-popup-overlay" class="popup-overlay">
+      <div class="popup-content" onclick="event.stopPropagation()">
+        <form id="promo-form">
+          <div class="mb-3">
+            <select class="form-select" id="promo-activity" required>
+              <option selected disabled value="">Activiteit</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <select class="form-select" id="promo-type" required>
+              <option selected disabled value="">Promotype</option>
+            </select>
+          </div>
+          <div class="mt-3 text-end">
+            <button type="button" id="promo-delete-btn" class="btn btn-danger me-2" onclick="deletePromo()">Verwijderen</button>
+            <button type="submit" class="btn btn-primary">Opslaan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <script>
       // DOM Caching: store elements once to avoid searching the page tree repeatedly
       const form = document.getElementById('event-form');
@@ -45,6 +67,13 @@
       const organiserInput = document.getElementById('event-organiser');
       const deleteBtn = document.getElementById('delete-btn');
       const popupOverlay = document.getElementById('event-popup-overlay');
+
+      // Promo popup DOM caching
+      const promoForm = document.getElementById('promo-form');
+      const promoActivityInput = document.getElementById('promo-activity');
+      const promoTypeInput = document.getElementById('promo-type');
+      const promoDeleteBtn = document.getElementById('promo-delete-btn');
+      const promoPopupOverlay = document.getElementById('promo-popup-overlay');
 
       /** Opens the event popup and populates it with the provided details.
        * If an eventId is provided, it shows the delete button for editing mode. */
@@ -70,6 +99,49 @@
         popupOverlay.style.display = 'none';
       }
 
+      /** Opens the promo popup and populates it with the provided details.
+       * If a promoId is provided, it shows the delete button for editing mode. */
+      function openPromoPopup(date, promoId = null, activityId = null, typeId = null) {
+        promoPopupOverlay.style.display = 'flex';
+        promoForm.dataset.date = date;
+        promoForm.dataset.promoId = promoId || '';
+        promoActivityInput.value = activityId || '';
+        promoTypeInput.value = typeId || '';
+
+        if (promoId) {
+          promoDeleteBtn.style.display = 'inline-block';
+        } else {
+          promoDeleteBtn.style.display = 'none';
+        }
+
+        promoActivityInput.focus();
+      }
+
+      /** Hides the promo popup overlay. */
+      function closePromoPopup() {
+        promoPopupOverlay.style.display = 'none';
+      }
+
+      /** Sends a DELETE request to remove the currently opened promo. */
+      function deletePromo() {
+        const promoId = promoForm.dataset.promoId;
+        if (!promoId) return;
+
+        fetch('/api/promos/' + promoId.replace('promo_', ''), {
+          method: 'DELETE'
+        }).then(res => res.json()).then(data => {
+          if (data.status === 'ok') {
+            const event = window.calendar.getEventById(promoId);
+            if (event) event.remove();
+            closePromoPopup();
+          } else {
+            alert("Error: " + (data.error || "Unknown server error"));
+          }
+        }).catch(err => {
+          alert("Network error: " + err.message);
+        });
+      }
+
       /** Sends a DELETE request to remove the currently opened event. */
       function deleteEvent() {
         const eventId = form.dataset.eventId;
@@ -92,9 +164,11 @@
 
       // Event listeners for closing the popup via overlay click or Escape key
       popupOverlay.addEventListener('click', closePopup);
+      promoPopupOverlay.addEventListener('click', closePromoPopup);
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && popupOverlay.style.display === 'flex') {
-          closePopup();
+        if (e.key === 'Escape') {
+          if (popupOverlay.style.display === 'flex') closePopup();
+          if (promoPopupOverlay.style.display === 'flex') closePromoPopup();
         }
       });
 
@@ -159,7 +233,8 @@
         function onDateClick(info) {
           clearSelection();
           if (isPromoMode()) {
-            /* TODO: open promo popup (Step 4) */
+            /* Open promo popup for single-day promo moment */
+            openPromoPopup(info.dateStr);
           } else {
             openPopup(info.dateStr, null, null, '');
           }
@@ -309,6 +384,78 @@
             option.value = org.id;
             option.textContent = org.name;
             organiserInput.appendChild(option);
+          });
+        });
+
+        // Fetch activities and populate the promo popup dropdown
+        fetch('/api/activities').then(res => res.json()).then(activities => {
+          activities.forEach(act => {
+            const option = document.createElement('option');
+            option.value = act.id;
+            option.textContent = act.title;
+            promoActivityInput.appendChild(option);
+          });
+        });
+
+        // Fetch promotypes and populate the promo popup dropdown
+        fetch('/api/types').then(res => res.json()).then(types => {
+          types.forEach(type => {
+            const option = document.createElement('option');
+            option.value = type.id;
+            option.textContent = type.title;
+            promoTypeInput.appendChild(option);
+          });
+        });
+
+        // Fetch existing promos and add them to the calendar
+        fetch('/api/promos').then(res => res.json()).then(promos => {
+          promos.forEach(promo => window.calendar.addEvent(promo));
+        });
+
+        // Handle promo form submission: create or update promo via API and update calendar
+        promoForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const activity = promoActivityInput.value;
+          const type = promoTypeInput.value;
+          if (!activity || !type) return;
+
+          const date = promoForm.dataset.date;
+          const promoId = promoForm.dataset.promoId;
+          const isEditing = promoId !== '' && promoId !== null && promoId !== 'null';
+          const url = isEditing ? `/api/promos/${promoId.replace('promo_', '')}` : '/api/promos';
+          const method = isEditing ? 'PUT' : 'POST';
+
+          fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              activity: activity,
+              type: type,
+              date: date
+            })
+          }).then(async res => {
+            try {
+              const data = await res.json();
+              if (res.ok) {
+                if (isEditing) {
+                  // Update existing promo event
+                  const event = window.calendar.getEventById(promoId);
+                  if (event) event.setStart(date);
+                } else {
+                  // Fetch the newly created promo event data and add to calendar
+                  const fullPromo = (await fetch('/api/promos').then(r => r.json()))
+                    .find(p => p.id === 'promo_' + data.id);
+                  if (fullPromo) window.calendar.addEvent(fullPromo);
+                }
+                closePromoPopup();
+              } else {
+                alert("Error: " + (data.error || "Unknown server error"));
+              }
+            } catch (err) {
+              alert("Server returned an unexpected response. Check your Flask terminal.");
+            }
+          }).catch(err => {
+            alert("Network error: " + err.message);
           });
         });
 

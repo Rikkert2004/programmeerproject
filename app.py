@@ -191,6 +191,114 @@ def delete_event(activity_id):
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
 
+# Promo & dropdown API routes
+
+@app.get("/api/types")
+def types_api():
+    """Retrieves all available promotypes from the database for the dropdown menu."""
+    if "user_id" not in session:
+        return jsonify([])
+    types = Type.query.filter_by(user_id=session["user_id"]).all()
+    return jsonify([{"id": str(t.id), "title": t.title, "shortcode": t.shortcode, "color": t.color} for t in types])
+
+@app.get("/api/activities")
+def activities_api():
+    """Retrieves all activities from the database for the dropdown menu."""
+    if "user_id" not in session:
+        return jsonify([])
+    activities = Activity.query.filter_by(user_id=session["user_id"]).all()
+    return jsonify([{"id": str(a.id), "title": a.title, "organiser": a.organiser} for a in activities])
+
+@app.get("/api/promos")
+def promos_api():
+    """Retrieves all promos for the current user and formats them for FullCalendar."""
+    if "user_id" not in session:
+        return jsonify([])
+    promos = Promo.query.filter_by(user_id=session["user_id"]).all()
+    events = []
+    for promo in promos:
+        activity = Activity.query.get(promo.activity)
+        ptype = Type.query.get(promo.type)
+        if activity and ptype:
+            start_dt = datetime.strptime(promo.date, "%Y-%m-%d")
+            end_dt = start_dt + timedelta(days=1)
+            events.append({
+                "id": f"promo_{promo.id}",
+                "title": f"{ptype.shortcode}: {activity.title}",
+                "start": promo.date,
+                "end": end_dt.strftime("%Y-%m-%d"),
+                "allDay": True,
+                "backgroundColor": ptype.color,
+                "extendedProps": {
+                    "eventKind": "promo",
+                    "activityId": activity.id,
+                    "organiser": activity.organiser,
+                    "typeShortcode": ptype.shortcode
+                }
+            })
+    return jsonify(events)
+
+@app.post("/api/promos")
+def create_promo():
+    """Creates a new promo in the database from the provided JSON data."""
+    try:
+        if "user_id" not in session:
+            return jsonify({"error": "Unauthorized"}), 401
+        data = request.json
+        if not data:
+            return jsonify({"error": "Invalid JSON data"}), 400
+        new_promo = Promo(
+            user_id=session["user_id"],
+            activity=data["activity"],
+            type=data["type"],
+            date=data["date"]
+        )
+        db.session.add(new_promo)
+        db.session.commit()
+        return jsonify({"id": str(new_promo.id), "date": new_promo.date}), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
+
+@app.put("/api/promos/<string:promo_id>")
+def update_promo(promo_id):
+    """Updates an existing promo's details (activity, type, or date)."""
+    try:
+        if "user_id" not in session:
+            return jsonify({"error": "Unauthorized"}), 401
+        promo = Promo.query.get(int(promo_id))
+        if not promo:
+            return jsonify({"error": "Promo not found"}), 404
+        if promo.user_id != session["user_id"]:
+            return jsonify({"error": "Unauthorized"}), 403
+        data = request.json
+        if "activity" in data: promo.activity = data["activity"]
+        if "type" in data: promo.type = data["type"]
+        if "date" in data: promo.date = data["date"]
+        db.session.commit()
+        return jsonify({"id": str(promo.id), "date": promo.date})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
+
+@app.delete("/api/promos/<string:promo_id>")
+def delete_promo_api(promo_id):
+    """Deletes a promo from the database after verifying user permissions."""
+    try:
+        if "user_id" not in session:
+            return jsonify({"error": "Unauthorized"}), 401
+        promo = Promo.query.get(int(promo_id))
+        if not promo:
+            return jsonify({"error": "Promo not found"}), 404
+        if promo.user_id != session["user_id"]:
+            return jsonify({"error": "Unauthorized"}), 403
+        db.session.delete(promo)
+        db.session.commit()
+        return jsonify({"status": "ok"})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500
+
 # Page routes
 
 @app.route("/", methods=["GET", "POST"])
