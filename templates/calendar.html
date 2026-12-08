@@ -99,6 +99,11 @@
       });
 
       document.addEventListener("DOMContentLoaded", () => {
+        // Helper to check current promo mode directly from localStorage
+        function isPromoMode() {
+          return localStorage.getItem('promoMode') === 'true';
+        }
+
         let selectedEventIds = [];
 
         /** Updates the visual selection of events based on the selectedEventIds array. */
@@ -153,11 +158,20 @@
         /** Triggered when clicking an empty date cell on the calendar. */
         function onDateClick(info) {
           clearSelection();
-          openPopup(info.dateStr, null, null, '');
+          if (isPromoMode()) {
+            /* TODO: open promo popup (Step 4) */
+          } else {
+            openPopup(info.dateStr, null, null, '');
+          }
         }
 
         /** Triggered when selecting a range of dates on the calendar. */
         function onSelect(info) {
+          // In promo mode, cancel multi-day selections (disables drag-to-create)
+          if (isPromoMode() && info.startStr !== info.endStr) {
+            info.view.unselect();
+            return;
+          }
           openPopup(info.startStr, info.endStr, null, '');
         }
 

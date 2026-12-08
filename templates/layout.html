@@ -38,6 +38,10 @@
 
                         </ul>
                         <ul class="navbar-nav ms-auto mt-2">
+                            <li class="nav-item d-flex align-items-center mx-3">
+                                <input class="form-check-input me-2" type="checkbox" role="switch" id="promo-mode-toggle">
+                                <label class="form-check-label" for="promo-mode-toggle">Promo-modus</label>
+                            </li>
                             <li class="nav-item"><a class="nav-link" href="/logout">Log Uit</a></li>
                         </ul>
                     {% else %}
@@ -60,6 +64,28 @@
         <main class="p-0 mt-3 text-center d-flex flex-column align-items-center" style="width:100vw;max-width:100vw;">
             {% block main %}{% endblock %}
         </main>
+
+        <!-- Global promo mode toggle state management -->
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            const toggle = document.getElementById('promo-mode-toggle');
+            if (toggle) {
+              // Restore saved state from localStorage
+              toggle.checked = localStorage.getItem('promoMode') === 'true';
+              // Save state to localStorage whenever it changes
+              toggle.addEventListener('change', (e) => {
+                localStorage.setItem('promoMode', e.target.checked);
+              });
+
+              // Listen for promo mode changes from other open tabs (instant sync)
+              window.addEventListener('storage', (e) => {
+                if (e.key === 'promoMode') {
+                  toggle.checked = e.newValue === 'true';
+                }
+              });
+            }
+          });
+        </script>
 
     </body>
 
