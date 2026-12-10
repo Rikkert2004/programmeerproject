@@ -22,7 +22,7 @@
 
 /* emphasize selected events on calendar  */
 div[role="listitem"] .selected-event {
-    box-shadow: inset 0 0 0 1.5px rgba(0,0,0,0.75) !important;
+    box-shadow: inset 0 0 0 1.5px rgba(0,0,0,0.5) !important;
 }
 
 /* style x-buttons as small and center text */

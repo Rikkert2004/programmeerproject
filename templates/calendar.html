@@ -17,22 +17,57 @@
 
     <div id="calendar" style="visibility: hidden;"></div>
 
-    <!-- Event Creation Popup -->
-    <div id="event-popup-overlay" class="popup-overlay">
+    <!-- Activity creation and editing popup -->
+    <div id="activity-popup-overlay" class="popup-overlay">
       <div class="popup-content" onclick="event.stopPropagation()">
-        <form id="event-form">
+        <form id="activity-form">
           <div class="mb-3">
-            <input type="text" class="form-control" id="event-title" placeholder="Titel" required>
+            <input type="text" class="form-control" id="activity-title" placeholder="Titel" required>
           </div>
           <!-- Organiser dropdown -->
           <div class="mb-3">
-            <select class="form-select" id="event-organiser" required>
+            <select class="form-select" id="activity-organiser" required>
               <option selected disabled value="">Organisator</option>
             </select>
           </div>
           <div class="mt-3 text-end">
-            <button type="button" id="delete-btn" class="btn btn-danger me-2" onclick="deleteEvent()">Verwijderen</button>
+            <button type="button" id="delete-btn" class="btn btn-danger me-2" onclick="deleteActivity()">Verwijderen</button>
             <button type="submit" class="btn btn-primary">Opslaan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Promo creation and editing popup -->
+    <div id="promo-popup-overlay" class="popup-overlay">
+      <div class="popup-content" onclick="event.stopPropagation()">
+        <form id="promo-form">
+          <div class="mb-3">
+            <select class="form-select" id="promo-activity" required>
+              <option value="" selected disabled>Kies een activiteit</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <select class="form-select" id="promo-type" required>
+              <option value="" selected disabled>Kies een promotype</option>
+            </select>
+          </div>
+
+          <div id="promo-popup-error" class="text-danger mb-2" role="alert"></div>
+
+          <div class="text-end">
+            <button
+              type="button"
+              id="promo-delete"
+              class="btn btn-danger me-2"
+              style="display: none;">
+              Verwijderen
+            </button>
+
+            <button type="submit" id="promo-submit" class="btn btn-primary">
+              Promo toevoegen
+            </button>
           </div>
         </form>
       </div>
@@ -40,19 +75,27 @@
 
     <script>
       // DOM Caching: store elements once to avoid searching the page tree repeatedly
-      const form = document.getElementById('event-form');
-      const titleInput = document.getElementById('event-title');
-      const organiserInput = document.getElementById('event-organiser');
+      const ActivityForm = document.getElementById('activity-form');
+      const titleInput = document.getElementById('activity-title');
+      const organiserInput = document.getElementById('activity-organiser');
       const deleteBtn = document.getElementById('delete-btn');
-      const popupOverlay = document.getElementById('event-popup-overlay');
+      const popupOverlay = document.getElementById('activity-popup-overlay');
+
+      const promoPopupOverlay = document.getElementById('promo-popup-overlay');
+      const promoForm = document.getElementById('promo-form');
+      const promoActivityInput = document.getElementById('promo-activity');
+      const promoTypeInput = document.getElementById('promo-type');
+      const promoPopupError = document.getElementById('promo-popup-error');
+      const promoSubmitButton = document.getElementById('promo-submit');
+      const promoDeleteButton = document.getElementById('promo-delete');
 
       /** Opens the event popup and populates it with the provided details.
        * If an eventId is provided, it shows the delete button for editing mode. */
-      function openPopup(start, end, eventId = null, title = '', organiserId = null) {
+      function openActivityPopup(start, end, eventId = null, title = '', organiserId = null) {
         popupOverlay.style.display = 'flex';
-        form.dataset.start = start;
-        form.dataset.end = end || '';
-        form.dataset.eventId = eventId || '';
+        ActivityForm.dataset.start = start;
+        ActivityForm.dataset.end = end || '';
+        ActivityForm.dataset.eventId = eventId || '';
         titleInput.value = title;
         organiserInput.value = organiserId || '';
 
@@ -65,14 +108,15 @@
         titleInput.focus();
       }
 
-      /** Hides the event popup overlay. */
-      function closePopup() {
-        popupOverlay.style.display = 'none';
+      /** Hides any popup overlay. */
+      function closePopups() {
+          popupOverlay.style.display = 'none';
+          promoPopupOverlay.style.display = 'none';
       }
 
       /** Sends a DELETE request to remove the currently opened event. */
-      function deleteEvent() {
-        const eventId = form.dataset.eventId;
+      function deleteActivity() {
+        const eventId = ActivityForm.dataset.eventId;
         if (!eventId) return;
 
         fetch('/api/events/' + eventId, {
@@ -81,7 +125,7 @@
           if (data.status === 'ok') {
             const event = window.calendar.getEventById(eventId);
             if (event) event.remove();
-            closePopup();
+            closePopups();
           } else {
             alert("Error: " + (data.error || "Unknown server error"));
           }
@@ -91,10 +135,15 @@
       }
 
       // Event listeners for closing the popup via overlay click or Escape key
-      popupOverlay.addEventListener('click', closePopup);
+      popupOverlay.addEventListener('click', closePopups);
+      promoPopupOverlay.addEventListener('click', closePopups);
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && popupOverlay.style.display === 'flex') {
-          closePopup();
+        if (
+            e.key === 'Escape' &&
+            (popupOverlay.style.display === 'flex' ||
+             promoPopupOverlay.style.display === 'flex')
+        ) {
+            closePopups();
         }
       });
 
@@ -104,13 +153,38 @@
           return localStorage.getItem('promoMode') === 'true';
         }
 
+        let promoOptionsLoadError = "";
+
+        /** Opens the promo form for a date. When an existing promo is supplied,
+         * pre-fills its values and shows the delete button. */
+        function openPromoPopup(date, promoEvent = null) {
+            const isEditing = promoEvent !== null;
+
+            promoForm.reset();
+            promoForm.dataset.date = date;
+            promoForm.dataset.promoId = isEditing
+                ? promoEvent.extendedProps.promoId
+                : "";
+
+            if (isEditing) {
+                promoActivityInput.value = promoEvent.extendedProps.activityId;
+                promoTypeInput.value = promoEvent.extendedProps.typeId;
+            }
+
+            promoDeleteButton.style.display = isEditing ? "inline-block" : "none";
+            promoSubmitButton.textContent = isEditing ? "Opslaan" : "Promo toevoegen";
+            promoPopupError.textContent = promoOptionsLoadError;
+            promoPopupOverlay.style.display = "flex";
+            promoActivityInput.focus();
+        }
+
         let selectedEventIds = [];
 
         /** Updates the visual selection of events based on the selectedEventIds array. */
         function updateSelection() {
-          const allEventEls = document.querySelectorAll('[data-event-id]');
+          const allEventEls = document.querySelectorAll('[data-activity-id]');
           allEventEls.forEach(el => {
-            const id = el.getAttribute('data-event-id');
+            const id = el.getAttribute('data-activity-id');
             if (selectedEventIds.includes(id)) {
               el.classList.add('selected-event');
             } else {
@@ -142,7 +216,7 @@
         }
 
         /** Sends a PUT request to update an event's start and end dates. */
-        function saveEvent(eventId, startdate, enddate) {
+        function saveActivityDates(eventId, startdate, enddate) {
           fetch('/api/events/' + eventId, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -155,52 +229,91 @@
           });
         }
 
+        /** Saves a dragged promo's new date; revert the drag if saving fails. */
+        async function savePromoDate(event, revert) {
+            const promoId = event.extendedProps.promoId;
+
+            try {
+                const response = await fetch(`/api/promos/${promoId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        date: event.startStr,
+                        activity: event.extendedProps.activityId,
+                        type: event.extendedProps.typeId
+                    })
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data.error || "Could not move promo.");
+                }
+            } catch (error) {
+                revert();
+                alert(error.message);
+            }
+        }
+
         /** Triggered when clicking an empty date cell on the calendar. */
         function onDateClick(info) {
           clearSelection();
           if (isPromoMode()) {
-            /* TODO: open promo popup (Step 4) */
+              openPromoPopup(info.dateStr);
           } else {
-            openPopup(info.dateStr, null, null, '');
+              openActivityPopup(info.dateStr, null, null, '');
           }
         }
 
         /** Triggered when selecting a range of dates on the calendar. */
         function onSelect(info) {
           // In promo mode, cancel multi-day selections (disables drag-to-create)
-          if (isPromoMode() && info.startStr !== info.endStr) {
-            info.view.unselect();
-            return;
+          if (!isPromoMode()) {
+            openActivityPopup(info.startStr, info.endStr, null, '');
           }
-          openPopup(info.startStr, info.endStr, null, '');
         }
 
         /** Triggered when clicking on an existing event. */
         function onEventClick(info) {
-          const eventId = info.event.id;
+            const eventId = info.event.id;
 
-          if (info.jsEvent.shiftKey) {
-            toggleSelect(eventId);
-          } else {
+            if (info.jsEvent.shiftKey) {
+                toggleSelect(eventId);
+                return;
+            }
+
             const wasSelected = selectedEventIds.includes(eventId);
             selectSingle(eventId);
+
             if (wasSelected) {
-              openPopup(info.event.startStr, info.event.endStr, info.event.id, info.event.title, info.event.extendedProps.organiser);
+                if (info.event.extendedProps.eventType === "promo") {
+                    openPromoPopup(info.event.startStr, info.event);
+                } else {
+                    openActivityPopup(
+                        info.event.startStr,
+                        info.event.endStr,
+                        info.event.id,
+                        info.event.title,
+                        info.event.extendedProps.organiser
+                    );
+                }
             }
-          }
         }
 
         /** Triggered when an event element is rendered to the DOM. */
         function onEventDidMount(info) {
-          info.el.setAttribute('data-event-id', info.event.id);
+          info.el.setAttribute('data-activity-id', info.event.id);
         }
 
         /** Triggered when an event is dragged and dropped to a new date. */
         function onEventDrop(info) {
-          saveEvent(info.event.id, info.event.startStr, info.event.endStr);
+            if (info.event.extendedProps.eventType === "promo") {
+                savePromoDate(info.event, () => info.revert());
+            } else {
+                saveActivityDates(info.event.id, info.event.startStr, info.event.endStr);
+            }
 
-          // Wait for FullCalendar to finish re-rendering the event DOM before re-applying styles
-          requestAnimationFrame(() => updateSelection());
+            // Reapply selection styling after FullCalendar rerenders.
+            requestAnimationFrame(() => updateSelection());
         }
 
         /** Triggered when an event is dropped or the drag is cancelled. */
@@ -211,7 +324,12 @@
 
         /** Triggered when an event is resized to a new duration. */
         function onEventResize(info) {
-          saveEvent(info.event.id, info.event.startStr, info.event.endStr);
+            if (info.event.extendedProps.eventType === "promo") {
+                info.revert();
+                return;
+            }
+
+            saveEvent(info.event.id, info.event.startStr, info.event.endStr);
         }
 
         /** Store calendar scroll progress for next load */
@@ -302,6 +420,50 @@
 
         calendar.render();
 
+        // Enable date-range selection only in activity mode.
+        let promoSource = null;
+
+        function updateCalendarMode(promoModeEnabled) {
+            clearSelection();
+
+            calendar.setOption("selectable", !promoModeEnabled);
+
+            if (promoModeEnabled) {
+                calendar.unselect();
+
+                // Load promos alongside the existing activities.
+                if (!promoSource) {
+                    promoSource = calendar.addEventSource({
+                        id: "promo-events",
+                        url: "/api/promos"
+                    });
+                }
+            } else if (promoSource) {
+                // Remove promos from the calendar, not from the database.
+                promoSource.remove();
+                promoSource = null;
+            }
+        }
+
+        // Apply the saved mode when the page loads.
+        updateCalendarMode(isPromoMode());
+
+        // Update immediately when the toggle changes in this tab.
+        const promoToggle = document.getElementById("promo-mode-toggle");
+
+        if (promoToggle) {
+            promoToggle.addEventListener("change", (event) => {
+                updateCalendarMode(event.target.checked);
+            });
+        }
+
+        // Also update if the mode changes in another tab.
+        window.addEventListener("storage", (event) => {
+            if (event.key === "promoMode") {
+                updateCalendarMode(event.newValue === "true");
+            }
+        });
+
         // Fetch organiser and populate the dropdown with options from the database
         fetch('/api/organiser').then(res => res.json()).then(organiser => {
           organiser.forEach(org => {
@@ -312,17 +474,109 @@
           });
         });
 
-        // Handle form submission: create or update event via API and update the calendar
-        form.addEventListener('submit', (e) => {
+        // Load the activities and promo types available to this user.
+        fetch("/api/promo-options")
+            .then(async response => {
+                if (!response.ok) throw new Error("Could not load promo options");
+                return response.json();
+            })
+            .then(({ activities, types }) => {
+                activities.forEach(activity => {
+                    const option = document.createElement("option");
+                    option.value = activity.id;
+                    option.textContent = activity.title;
+                    promoActivityInput.appendChild(option);
+                });
+
+                types.forEach(type => {
+                    const option = document.createElement("option");
+                    option.value = type.id;
+                    option.textContent = `${type.title} (${type.shortcode})`;
+                    promoTypeInput.appendChild(option);
+                });
+            })
+            .catch(error => {
+                console.error(error);
+                promoOptionsLoadError = "Kon activiteiten en promotypes niet laden. Herlaad de pagina.";
+                promoPopupError.textContent = promoOptionsLoadError;
+            });
+
+        // Create a promo or update the selected promo, then refresh the calendar.
+        promoForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            promoSubmitButton.disabled = true;
+            promoPopupError.textContent = "";
+
+            const promoId = promoForm.dataset.promoId;
+            const isEditing = promoId !== "";
+
+            try {
+                const response = await fetch(
+                    isEditing ? `/api/promos/${promoId}` : "/api/promos",
+                    {
+                        method: isEditing ? "PUT" : "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            date: promoForm.dataset.date,
+                            activity: promoActivityInput.value,
+                            type: promoTypeInput.value
+                        })
+                    }
+                );
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data.error || "Promo kon niet worden opgeslagen.");
+                }
+
+                closePopups();
+                window.calendar.refetchEvents();
+            } catch (error) {
+                promoPopupError.textContent = error.message;
+            } finally {
+                promoSubmitButton.disabled = false;
+            }
+        });
+
+        // Delete the promo currently open in the popup.
+        promoDeleteButton.addEventListener("click", async () => {
+            const promoId = promoForm.dataset.promoId;
+            if (!promoId) return;
+
+            promoDeleteButton.disabled = true;
+            promoPopupError.textContent = "";
+
+            try {
+                const response = await fetch(`/api/promos/${promoId}`, {
+                    method: "DELETE"
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data.error || "Promo kon niet worden verwijderd.");
+                }
+
+                clearSelection();
+                closePopups();
+                window.calendar.refetchEvents();
+            } catch (error) {
+                promoPopupError.textContent = error.message;
+            } finally {
+                promoDeleteButton.disabled = false;
+            }
+        });
+
+        // Handle ActivityForm submission: create or update event via API and update the calendar
+        ActivityForm.addEventListener('submit', (e) => {
           e.preventDefault();
           const title = titleInput.value;
           const organiser = organiserInput.value;
           if (!title || !organiser) return;
 
-          const start = form.dataset.start;
-          const end = form.dataset.end;
+          const start = ActivityForm.dataset.start;
+          const end = ActivityForm.dataset.end;
 
-          const eventId = form.dataset.eventId;
+          const eventId = ActivityForm.dataset.eventId;
           const isEditing = eventId !== '' && eventId !== null && eventId !== 'null';
           const url = isEditing ? `/api/events/${eventId}` : '/api/events';
           const method = isEditing ? 'PUT' : 'POST';
@@ -349,7 +603,7 @@
                   // Add new event
                   window.calendar.addEvent(data);
                 }
-                closePopup();
+                closePopups();
               } else {
                 // Show the specific error from the backend
                 alert("Error: " + (data.error || "Unknown server error"));

@@ -65,21 +65,14 @@ def events_api():
             "end": activity.enddate,
             "allDay": True,
             "extendedProps": {
+                "eventType": "activity",
                 "organiser": activity.organiser
             }
         })
     return jsonify(events)
 
-@app.get("/api/organiser")
-def organiser_api():
-    """Retrieves all available organiser from the database for the dropdown menu."""
-    if "user_id" not in session:
-        return jsonify([])
-    organiser = Organiser.query.all()
-    return jsonify([{"id": str(o.id), "name": o.name} for o in organiser])
-
 @app.post("/api/events")
-def create_event():
+def create_activity():
     """Creates a new activity in the database from the provided JSON data."""
     try:
         if "user_id" not in session:
@@ -119,6 +112,7 @@ def create_event():
             "end": new_activity.enddate,
             "allDay": True,
             "extendedProps": {
+                "eventType": "activity",
                 "organiser": new_activity.organiser
             }
         }), 201
@@ -127,7 +121,7 @@ def create_event():
         return jsonify({"error": str(e)}), 500
 
 @app.put("/api/events/<string:activity_id>")
-def update_event(activity_id):
+def update_activity(activity_id):
     """Updates an existing activity's details (title, organiser, or dates)."""
     try:
         if "user_id" not in session:
@@ -163,6 +157,7 @@ def update_event(activity_id):
             "end": activity.enddate,
             "allDay": True,
             "extendedProps": {
+                "eventType": "activity",
                 "organiser": activity.organiser
             }
         })
@@ -171,7 +166,7 @@ def update_event(activity_id):
         return jsonify({"error": str(e)}), 500
 
 @app.delete("/api/events/<string:activity_id>")
-def delete_event(activity_id):
+def delete_activity(activity_id):
     """Deletes an activity from the database after verifying user permissions."""
     try:
         if "user_id" not in session:
@@ -190,6 +185,268 @@ def delete_event(activity_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
+
+@app.get("/api/promo-options")
+def promo_options_api():
+    """Returns activities and promo types for the promo popup."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    activities = (
+        Activity.query.filter_by(user_id=user_id)
+        .order_by(Activity.startdate, Activity.id)
+        .all()
+    )
+
+    promo_types = (
+        Type.query.filter_by(user_id=user_id)
+        .order_by(Type.title, Type.id)
+        .all()
+    )
+
+    return jsonify({
+        "activities": [
+            {
+                "id": activity.id,
+                "title": activity.title,
+                "startdate": activity.startdate
+            }
+            for activity in activities
+        ],
+        "types": [
+            {
+                "id": promo_type.id,
+                "title": promo_type.title,
+                "shortcode": promo_type.shortcode,
+                "color": promo_type.color
+            }
+            for promo_type in promo_types
+        ]
+    })
+
+@app.route("/api/remove_promotype", methods=["POST"])
+def remove_promotype():
+    """Removes given promotype from database."""
+
+    #check and store data submission
+    if not (promotype_id := request.form.get("promotype_id")):
+        flash("Error: Geen promotype ontvangen")
+
+    del_promotype = Type.query.filter_by(id=promotype_id).first()
+
+    try:
+        db.session.delete(del_promotype)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("Promotype heeft promomomenten of staat in je schema dus kan niet verwijderd worden.")
+
+    return redirect(url_for("promotypes"))
+
+@app.get("/api/promos")
+def promos_api():
+    """Returns the user's promos as FullCalendar events."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    rows = (
+        db.session.query(Promo, Activity, Type, Organiser)
+        .join(Activity, Promo.activity == Activity.id)
+        .join(Type, Promo.type == Type.id)
+        .join(Organiser, Activity.organiser == Organiser.id)
+        .filter(
+            Promo.user_id == user_id,
+            Activity.user_id == user_id,
+            Type.user_id == user_id
+        )
+        .all()
+    )
+
+    events = []
+    for promo, activity, promo_type, organiser in rows:
+        # FullCalendar's end date is exclusive.
+        start = datetime.strptime(promo.date, "%Y-%m-%d")
+        end = start + timedelta(days=1)
+
+        events.append({
+            "id": f"promo-{promo.id}",
+            "title": f"{promo_type.shortcode} - {activity.title} // {organiser.name}",
+            "start": promo.date,
+            "end": end.strftime("%Y-%m-%d"),
+            "allDay": True,
+            "color": promo_type.color,
+            "contrastColor": "rgba(0, 0, 0, 0.7)",
+
+            "startEditable": True,      # Allow dragging to another date.
+            "durationEditable": False,  # Keep promos exactly one day long.
+
+            "extendedProps": {
+                "eventType": "promo",
+                "promoId": promo.id,
+                "activityId": activity.id,
+                "typeId": promo_type.id
+            }
+        })
+
+    return jsonify(events)
+
+@app.post("/api/promos")
+def create_promo():
+    """Creates a promo linked to one of the user's activities and promo types."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON data"}), 400
+
+    # Check and convert the submitted values.
+    try:
+        activity_id = int(data.get("activity"))
+        type_id = int(data.get("type"))
+        promo_date = datetime.strptime(data.get("date"), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid activity, type or date"}), 400
+
+    # Make sure both referenced records belong to the current user.
+    activity = Activity.query.filter_by(id=activity_id, user_id=user_id).first()
+    promo_type = Type.query.filter_by(id=type_id, user_id=user_id).first()
+
+    if not activity or not promo_type:
+        return jsonify({"error": "Activity or promo type not found"}), 404
+
+    new_promo = Promo(
+        user_id=user_id,
+        activity=activity.id,
+        type=promo_type.id,
+        date=promo_date.isoformat()
+    )
+
+    try:
+        db.session.add(new_promo)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Could not save promo")
+        return jsonify({"error": "Could not save promo"}), 500
+
+    return jsonify({
+        "id": new_promo.id,
+        "activity": new_promo.activity,
+        "type": new_promo.type,
+        "date": new_promo.date
+    }), 201
+
+@app.put("/api/promos/<int:promo_id>")
+def update_promo(promo_id):
+    """Updates a promo's date, activity, or promo type."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON data"}), 400
+
+    promo = Promo.query.filter_by(id=promo_id, user_id=user_id).first()
+    if not promo:
+        return jsonify({"error": "Promo not found"}), 404
+
+    try:
+        promo_date = datetime.strptime(data.get("date"), "%Y-%m-%d").date()
+        activity_id = int(data.get("activity"))
+        type_id = int(data.get("type"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid date, activity or promo type"}), 400
+
+    activity = Activity.query.filter_by(
+        id=activity_id, user_id=user_id
+    ).first()
+    promo_type = Type.query.filter_by(
+        id=type_id, user_id=user_id
+    ).first()
+
+    if not activity or not promo_type:
+        return jsonify({"error": "Activity or promo type not found"}), 404
+
+    promo.date = promo_date.isoformat()
+    promo.activity = activity.id
+    promo.type = promo_type.id
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Could not update promo")
+        return jsonify({"error": "Could not update promo"}), 500
+
+    return jsonify({"status": "ok"})
+
+@app.delete("/api/promos/<int:promo_id>")
+def delete_promo(promo_id):
+    """Deletes a promo owned by the current user."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    promo = Promo.query.filter_by(id=promo_id, user_id=user_id).first()
+    if not promo:
+        return jsonify({"error": "Promo not found"}), 404
+
+    try:
+        db.session.delete(promo)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Could not delete promo")
+        return jsonify({"error": "Could not delete promo"}), 500
+
+    return jsonify({"status": "ok"})
+
+@app.get("/api/organiser")
+def organiser_api():
+    """Retrieves all available organiser from the database for the dropdown menu."""
+    if "user_id" not in session:
+        return jsonify([])
+    organiser = Organiser.query.all()
+    return jsonify([{"id": str(o.id), "name": o.name} for o in organiser])
+
+@app.route("/api/remove_organiser", methods=["POST"])
+def remove_organiser():
+    """Removes given organiser from database."""
+
+    #check and store data submission
+    if not (organiser_id := request.form.get("organiser_id")):
+        flash("Error: Geen organisator ontvangen")
+
+    del_organiser = Organiser.query.filter_by(id=organiser_id).first()
+
+    try:
+        db.session.delete(del_organiser)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("Organisator heeft activiteiten dus kan niet verwijderd worden.")
+
+    return redirect(url_for("organisers"))
+
+@app.route("/api/remove_scheduled", methods=["POST"])
+def remove_scheduled():
+    """Removes given organiser from database."""
+
+    #check and store data submission
+    if not (scheduled_id := request.form.get("scheduled_id")):
+        flash("Error: Geen gepland promomoment ontvangen")
+
+    del_scheduled = Schedule.query.filter_by(id=scheduled_id).first()
+
+    db.session.delete(del_scheduled)
+    db.session.commit()
+
+    return redirect(url_for("schedule"))
 
 # Page routes
 
@@ -305,25 +562,6 @@ def organisers():
     users_orgs = Organiser.query.filter_by(user_id=session["user_id"]).all()
     return render_template("organisers.html", org_list=users_orgs)
 
-@app.route("/remove_organiser", methods=["POST"])
-def remove_organiser():
-    """Removes given organiser from database."""
-
-    #check and store data submission
-    if not (organiser_id := request.form.get("organiser_id")):
-        flash("Error: Geen organisator ontvangen")
-
-    del_organiser = Organiser.query.filter_by(id=organiser_id).first()
-
-    try:
-        db.session.delete(del_organiser)
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        flash("Organisator heeft activiteiten dus kan niet verwijderd worden.")
-
-    return redirect(url_for("organisers"))
-
 @app.route("/promotypes", methods=["GET", "POST"])
 def promotypes():
     """Menu page for creating and managing custom types for promotion moments."""
@@ -388,25 +626,6 @@ def promotypes():
 
     return render_template("promotypes.html", colors=colors, type_list=users_promotypes)
 
-@app.route("/remove_promotype", methods=["POST"])
-def remove_promotype():
-    """Removes given promotype from database."""
-
-    #check and store data submission
-    if not (promotype_id := request.form.get("promotype_id")):
-        flash("Error: Geen promotype ontvangen")
-
-    del_promotype = Type.query.filter_by(id=promotype_id).first()
-
-    try:
-        db.session.delete(del_promotype)
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        flash("Promotype heeft promomomenten of staat in je schema dus kan niet verwijderd worden.")
-
-    return redirect(url_for("promotypes"))
-
 @app.route("/kalenders", methods=["GET", "POST"])
 def calendars():
     """Menu page for creating and managing custom kalendars for activities and promotion."""
@@ -445,18 +664,3 @@ def schedule():
     users_promotypes = Type.query.filter_by(user_id=session["user_id"]).all()
 
     return render_template("schedule.html", schedule=users_schedule, promotypes=users_promotypes)
-
-@app.route("/remove_scheduled", methods=["POST"])
-def remove_scheduled():
-    """Removes given organiser from database."""
-
-    #check and store data submission
-    if not (scheduled_id := request.form.get("scheduled_id")):
-        flash("Error: Geen gepland promomoment ontvangen")
-
-    del_scheduled = Schedule.query.filter_by(id=scheduled_id).first()
-
-    db.session.delete(del_scheduled)
-    db.session.commit()
-
-    return redirect(url_for("schedule"))
