@@ -425,6 +425,41 @@ document.addEventListener("DOMContentLoaded", () => {
           promoPopupError.textContent = promoOptionsLoadError;
       });
 
+  // make ID's of selected events available when submitting generate-promos-form
+  const form = document.getElementById("generate-promos-form");
+
+  form?.addEventListener("submit", () => {
+    // check that any event was selected
+    if (selectedEventIds.length === 0) {
+            event.preventDefault();
+            alert("Er moet ten minste 1 activiteit geselecteerd zijn.");
+            return;
+    }
+
+    // check that no promos were selected
+        if (selectedEventIds.some(id => !/^\d+$/.test(String(id)))) {
+            event.preventDefault();
+            alert("Er mogen geen promomomenten geselecteerd zijn.");
+            return;
+    }
+
+    // ask user for confirmation
+    if (!window.confirm("Wil je promomomenten genereren voor elke geselecteerde activiteit?")) {
+            event.preventDefault();
+            return;
+    }
+
+    form.querySelectorAll('input[name="event_ids"]').forEach(input => input.remove()); // fetch selected events
+
+    selectedEventIds.forEach(id => {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "event_ids";
+        input.value = id;
+        form.appendChild(input);
+    });
+  });
+
   // Create a promo or update the selected promo, then refresh the calendar.
   promoForm.addEventListener("submit", async event => {
       event.preventDefault();

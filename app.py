@@ -11,6 +11,8 @@ from sqlalchemy.orm import scoped_session, sessionmaker
 from werkzeug.security import check_password_hash, generate_password_hash
 from functools import wraps
 from tables import *
+from datetime import date, timedelta
+
 
 
 
@@ -45,7 +47,7 @@ def login_required(f):
 
 # Global variables
 
-colors: list[str] = ["#F4A6A6", "#F7C59F", "#F9E79F", "#B7E4C7", "#A9D6E5", "#AEB8FE", "#D7BDE2"]
+colors: list[str] = ["#FAC2C1", "#FBD3B4", "#F9E79F", "#BEECCE", "#B5E2F2", "#C7CFFF", "#E6CDF0"]
 
 # API routes
 
@@ -405,6 +407,49 @@ def delete_promo(promo_id):
         return jsonify({"error": "Could not delete promo"}), 500
 
     return jsonify({"status": "ok"})
+
+@app.post("/api/generate_promos")
+def generate_promos():
+    event_ids = request.form.getlist("event_ids")
+    user_id = session["user_id"]
+
+    # query selected activities from database
+    activities = Activity.query.filter(Activity.id.in_(event_ids)).all()
+
+    # Validate that event IDs belong to this user
+    for activity in activities:
+        if activity.user_id != user_id:
+            flash("Verificatie misgegaan: activiteit heeft onjuiste user id")
+            return redirect(url_for("index"))
+
+    # query schedule promos from user
+    schedule = Schedule.query.filter_by(user_id=user_id).all()
+
+    # if no promo in schedule, flash and return
+    if not schedule:
+        flash("Er staat geen promo in je schema.")
+        return redirect(url_for("index"))
+
+    # iterate over all activities for which to generate promo
+    for activity in activities:
+        activity_date = date.fromisoformat(activity.startdate)        #isolate date of activity
+
+        # iterate over each promo to generate for current activity
+        for promo in schedule:
+            # calculate date with python dates
+            promo_date = activity_date - timedelta(days=promo.days_ahead)
+
+            # add to database
+            new_promo = Promo(
+                user_id=user_id,
+                activity=activity.id,
+                type=promo.type,
+                date=promo_date.isoformat())
+
+            db.session.add(new_promo)
+
+    db.session.commit()
+    return redirect(url_for("index"))
 
 @app.get("/api/organiser")
 def organiser_api():
