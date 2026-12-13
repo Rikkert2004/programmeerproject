@@ -5,10 +5,12 @@
 {% endblock %}
 
 {% block main %}
+
     <form class="mt-5" action="/register" method="post">
         <input required autocomplete="off" autofocus class="mb-3 form-control mx-auto w-auto" id="username" name="username" placeholder="Gebruikersnaam" type="text">
         <input required class="mb-3 form-control mx-auto w-auto" id="password" name="password" placeholder="Wachtwoord" type="password">
         <input required class="mb-3 form-control mx-auto w-auto" id="confirmation" name="confirmation" placeholder="Herhaal wachtwoord" type="password">
         <button class="btn btn-primary" type="submit">Register</button>
     </form>
+
 {% endblock %}

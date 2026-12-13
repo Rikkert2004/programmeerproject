@@ -1,4 +1,5 @@
 import os
+from shlex import join
 from sqlite3 import IntegrityError
 import requests
 from datetime import datetime, timedelta
@@ -12,7 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from functools import wraps
 from tables import *
 from datetime import date, timedelta
-
+from collections import defaultdict
 
 
 
@@ -48,6 +49,33 @@ def login_required(f):
 # Global variables
 
 colors: list[str] = ["#FAC2C1", "#FBD3B4", "#F9E79F", "#BEECCE", "#B5E2F2", "#C7CFFF", "#E6CDF0"]
+
+weekdays: list[str] = ["mon","tue","wed","thu","fri","sat","sun"]
+
+# Functions
+
+def calc_scheduled_promodate(activity_date: str, scheduled: Schedule, promotype: Type):
+    # calculate date with python dates (TODO: CHECK AND SKIP VACATION DAYS)
+    promo_date = date.fromisoformat(activity_date) - timedelta(days=scheduled.days_ahead)
+
+    # save allowed day booleans for checking
+    allowed_weekdays = [
+        promotype.mon,
+        promotype.tue,
+        promotype.wed,
+        promotype.thu,
+        promotype.fri,
+        promotype.sat,
+        promotype.sun]
+
+    # guard for no allowed weekdays
+    if not True in allowed_weekdays:
+        return None
+
+    while allowed_weekdays[promo_date.weekday()] == False:
+        promo_date -= timedelta(days=1)
+
+    return promo_date.isoformat()
 
 # API routes
 
@@ -423,7 +451,10 @@ def generate_promos():
             return redirect(url_for("index"))
 
     # query schedule promos from user
-    schedule = Schedule.query.filter_by(user_id=user_id).all()
+    schedule = (db.session.query(Schedule, Type)
+    .join(Type, Schedule.type == Type.id)
+    .filter_by(user_id=user_id)
+    .all())
 
     # if no promo in schedule, flash and return
     if not schedule:
@@ -432,19 +463,23 @@ def generate_promos():
 
     # iterate over all activities for which to generate promo
     for activity in activities:
-        activity_date = date.fromisoformat(activity.startdate)        #isolate date of activity
 
         # iterate over each promo to generate for current activity
-        for promo in schedule:
-            # calculate date with python dates
-            promo_date = activity_date - timedelta(days=promo.days_ahead)
+        for scheduled, promotype in schedule:
+
+            promo_date = calc_scheduled_promodate(activity.startdate, scheduled, promotype)
+
+            #if no weekday is allowed, don't commit database entries, return.
+            if promo_date is None:
+                flash("Error: No weekdays allowed, promo can not be planned.")
+                return redirect(url_for("index"))
 
             # add to database
             new_promo = Promo(
                 user_id=user_id,
                 activity=activity.id,
-                type=promo.type,
-                date=promo_date.isoformat())
+                type=promotype.id,
+                date=promo_date)
 
             db.session.add(new_promo)
 
@@ -604,7 +639,7 @@ def organisers():
         return redirect(url_for("organisers"))
 
     #render existing orgs in a list under creation form
-    users_orgs = Organiser.query.filter_by(user_id=session["user_id"]).all()
+    users_orgs = Organiser.query.filter_by(user_id=session["user_id"]).order_by(Organiser.name).all()
     return render_template("organisers.html", org_list=users_orgs)
 
 @app.route("/promotypes", methods=["GET", "POST"])
@@ -666,7 +701,7 @@ def promotypes():
         return redirect(url_for("promotypes"))
 
     #render existing promotypes in a list under creation form
-    users_promotypes = Type.query.filter_by(user_id=session["user_id"]).all()
+    users_promotypes = Type.query.filter_by(user_id=session["user_id"]).order_by(Type.title).all()
 
 
     return render_template("promotypes.html", colors=colors, type_list=users_promotypes)
@@ -679,7 +714,7 @@ def calendars():
 
 @app.route("/promoschema", methods=["GET", "POST"])
 def schedule():
-    """Menu page for creating and editing a standard promo-schedule activities."""
+    """Menu page for creating and editing a standard promo-schedule for activities."""
     #if user submitted the form
     if request.method == "POST":
 
@@ -703,9 +738,73 @@ def schedule():
     users_schedule = db.session.query(Schedule, Type).filter(and_(
         Schedule.type == Type.id,
         Schedule.user_id == session["user_id"]
-    )).all()
+    )).order_by(Schedule.days_ahead.desc()).all()
 
     #query existing promotypes for the dropdown menu in the form
     users_promotypes = Type.query.filter_by(user_id=session["user_id"]).all()
 
     return render_template("schedule.html", schedule=users_schedule, promotypes=users_promotypes)
+
+@app.get("/export")
+def export():
+    """Display this user's activities and promos grouped by organiser."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    organisers = (
+        Organiser.query
+        .filter_by(user_id=user_id)
+        .order_by(Organiser.name)
+        .all()
+    )
+
+    activities = (
+        Activity.query
+        .filter_by(user_id=user_id)
+        .order_by(Activity.startdate, Activity.title)
+        .all()
+    )
+
+    activity_ids = [activity.id for activity in activities]
+    promos_by_activity = defaultdict(list)
+
+    # Load promos separately so activities without promos are still included.
+    if activity_ids:
+        promo_rows = (
+            db.session.query(Promo, Type)
+            .join(Type, Type.id == Promo.type)
+            .filter(
+                Promo.user_id == user_id,
+                Promo.activity.in_(activity_ids),
+                Type.user_id == user_id,
+            )
+            .order_by(Promo.date, Promo.id)
+            .all()
+        )
+
+        for promo, promo_type in promo_rows:
+            promos_by_activity[promo.activity].append({
+                "date": promo.date,
+                "title": promo_type.title,
+                "filetype": promo_type.filetype,
+                "dimensions": promo_type.dimensions,
+                "word_limit": promo_type.word_limit
+            })
+
+    activities_by_organiser = defaultdict(list)
+    for activity in activities:
+        activities_by_organiser[activity.organiser].append({
+            "activity": activity,
+            "promos": promos_by_activity[activity.id],
+        })
+
+    organiser_groups = [
+        {
+            "organiser": organiser,
+            "activities": activities_by_organiser[organiser.id],
+        }
+        for organiser in organisers
+    ]
+
+    return render_template("export.html", organiser_groups=organiser_groups)
