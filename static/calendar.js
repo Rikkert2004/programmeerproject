@@ -440,7 +440,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-
   // make ID's of selected events available when submitting generate-promos-form
   const form = document.getElementById("generate-promos-form");
 

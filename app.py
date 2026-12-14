@@ -552,16 +552,22 @@ def delete_promo(promo_id):
 
 @app.post("/api/generate_promos")
 def generate_promos():
-    event_ids = request.form.getlist("event_ids")
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
+
+    raw_event_ids = request.form.getlist("event_ids")
+
+    try:
+        event_ids = [int(event_id) for event_id in raw_event_ids]
+    except ValueError:
+        flash("Ongeldige activiteit geselecteerd.")
+        return redirect(url_for("index"))
 
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
 
     if active_calendar_id is None:
         return jsonify({"error": "Geen kalender geselecteerd"}), 401
-
 
     # query selected activities from database
     activities = Activity.query.filter(and_(
@@ -867,10 +873,7 @@ def google_calendar_export():
                 raise ValueError(f"Ongeldige datums voor activiteit {activity.id}")
 
             event_data = {
-                "summary": activity_display_title(
-                        activity.title,
-                        organiser_names.get(activity.organiser),
-                    ),
+                "summary": f"{activity.title} // {organiser_names.get(activity.organiser)}",
                 "start": {"date": start.isoformat()},
                 "end": {"date": end.isoformat()},
             }
