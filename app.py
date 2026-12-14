@@ -153,7 +153,7 @@ def calc_scheduled_promodate(activity_date: str, scheduled: Schedule, promotype:
 
 @app.get("/api/events")
 def events_api():
-    """Retrieves all activities for the current user and formats them for FullCalendar."""
+    """Return activities from the active calendar for FullCalendar."""
 
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
@@ -161,20 +161,33 @@ def events_api():
     if user_id is None or active_calendar_id is None:
         return jsonify([])
 
-    activities = Activity.query.filter_by(user_id=user_id,calendar=active_calendar_id).all()
+    activities = Activity.query.filter_by(
+        user_id=user_id,
+        calendar=active_calendar_id,
+    ).all()
+
+    # Fetch organiser names once, rather than querying once per activity.
+    organiser_names = dict(
+        db.session.query(Organiser.id, Organiser.name)
+        .filter(Organiser.user_id == user_id)
+        .all()
+    )
+
     events = []
     for activity in activities:
         events.append({
             "id": str(activity.id),
-            "title": activity.title,
+            "title": f"{activity.title} // {organiser_names.get(activity.organiser)}",
             "start": activity.startdate,
             "end": activity.enddate,
             "allDay": True,
             "extendedProps": {
                 "eventType": "activity",
-                "organiser": activity.organiser
-            }
+                "organiser": activity.organiser,
+                "activityTitle": activity.title,
+            },
         })
+
     return jsonify(events)
 
 @app.post("/api/events")
@@ -604,7 +617,7 @@ def organiser_api():
     if "user_id" not in session:
         return jsonify([])
 
-    organiser = Organiser.query.all()
+    organiser = Organiser.query.filter_by(user_id=session["user_id"]).all()
     return jsonify([{"id": str(o.id), "name": o.name} for o in organiser])
 
 @app.route("/api/remove_organiser", methods=["POST"])
@@ -836,6 +849,12 @@ def google_calendar_export():
 
         events = service.events()
 
+        organiser_names = dict(
+            db.session.query(Organiser.id, Organiser.name)
+            .filter(Organiser.user_id == user_id)
+            .all()
+        )
+
         for activity in activities:
             start = date.fromisoformat(activity.startdate)
             end = (
@@ -848,7 +867,10 @@ def google_calendar_export():
                 raise ValueError(f"Ongeldige datums voor activiteit {activity.id}")
 
             event_data = {
-                "summary": activity.title,
+                "summary": activity_display_title(
+                        activity.title,
+                        organiser_names.get(activity.organiser),
+                    ),
                 "start": {"date": start.isoformat()},
                 "end": {"date": end.isoformat()},
             }

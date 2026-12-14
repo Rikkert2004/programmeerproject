@@ -221,7 +221,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   info.event.startStr,
                   info.event.endStr,
                   info.event.id,
-                  info.event.title,
+                  info.event.extendedProps.activityTitle,
                   info.event.extendedProps.organiser
               );
           }
@@ -570,18 +570,10 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         const data = await res.json();
         if (res.ok) {
-          if (isEditing) {
-            // Update existing event
-            const event = window.calendar.getEventById(eventId);
-            if (event) event.setProp('title', title);
-          } else {
-            // Add new event
-            window.calendar.addEvent(data);
-          }
-          closePopups();
+            closePopups();
+            window.calendar.refetchEvents();
         } else {
-          // Show the specific error from the backend
-          alert("Error: " + (data.error || "Unknown server error"));
+            alert("Error: " + (data.error || "Unknown server error"));
         }
       } catch (e) {
         alert("Server returned an unexpected response. Check your Flask terminal.");
