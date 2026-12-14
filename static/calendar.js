@@ -304,6 +304,7 @@ document.addEventListener("DOMContentLoaded", () => {
     {
       initialView: "promoGrid", // custom view with exact date range
       validRange: { start: start, end: end }, // restricts active days
+      initialDate: start, //
       views: {
         promoGrid: {
           type: "dayGrid",
