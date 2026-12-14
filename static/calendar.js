@@ -13,6 +13,11 @@ const promoPopupError = document.getElementById('promo-popup-error');
 const promoSubmitButton = document.getElementById('promo-submit');
 const promoDeleteButton = document.getElementById('promo-delete');
 
+const calendarEl = document.getElementById("calendar");
+const start = calendarEl.dataset.start;
+const end = calendarEl.dataset.end;
+const weeks = Number(calendarEl.dataset.weeks);
+
 /** Opens the event popup and populates it with the provided details.
   * If an eventId is provided, it shows the delete button for editing mode. */
 function openActivityPopup(start, end, eventId = null, title = '', organiserId = null) {
@@ -298,12 +303,11 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("calendar"),
     {
       initialView: "promoGrid", // custom view with exact date range
-      validRange: { start: "2027-02-01", end: "2027-07-03" }, // restricts active days
+      validRange: { start: start, end: end }, // restricts active days
       views: {
         promoGrid: {
           type: "dayGrid",
-          duration: { weeks: 22 }, // renders a 5-month continuous grid
-          fixedWeekCount: false    // removes extra padding weeks at start/end
+          duration: { weeks: weeks }, // renders a 5-month continuous grid
         }
       },
       locale: "nl",   // set languege for day/month labels

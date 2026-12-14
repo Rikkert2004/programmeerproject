@@ -7,66 +7,74 @@
 {% block main %}
 
 <div class="text-start px-5 mt-3" style="width:auto;">
-    <h4 class="mb-3">Promoschema per organisator</h4>
+    <h4 class="mb-3">Promoschema's per organisator</h4>
 
-    {% if organiser_groups %}
-        {% for group in organiser_groups %}
-            <section class="position-relative">
+    {% if active_calendar_id %}
 
-                <button class="position-absolute end-20 btn btn-sm btn-primary copy-schema"
-                    type="button"
-                    data-target="schema-{{ group.organiser.id }}"
-                    data-organiser-name="{{ group.organiser.name }}">
-                    Kopiëren
-                </button>
+        {% if organiser_groups %}
+            {% for group in organiser_groups %}
+                <section class="position-relative">
 
-                <div id="schema-{{ group.organiser.id }}" class="pt-3 pb-3 top-border">
+                    <button class="position-absolute end-20 btn btn-sm btn-primary copy-schema"
+                        type="button"
+                        data-target="schema-{{ group.organiser.id }}"
+                        data-organiser-name="{{ group.organiser.name }}">
+                        Kopiëren
+                    </button>
 
-                    <h5>{{ group.organiser.name }}</h5>
+                    <div id="schema-{{ group.organiser.id }}" class="pt-3 pb-3 top-border">
 
-                    <p>Standaard bericht<br></p>
+                        <h5>{{ group.organiser.name }}</h5>
 
-                    {% if group.activities %}
-                        {% for item in group.activities %}
+                        <!-- TODO: <p>Standaard bericht<br></p> -->
+                        <p></p>
+
+                        {% if group.activities %}
+                            {% for item in group.activities %}
+                                <div class="mx-3">
+                                    <h6 class="mt-4">
+                                        {{ item.activity.title }}
+                                        <span class="activity-date">({{ item.activity.startdate }})</span>
+                                    </h6>
+
+                                    {% if item.promos %}
+                                        <p>
+                                            {% for promo in item.promos %}
+                                                &emsp;{{ promo.date }}
+                                                &nbsp;|&nbsp; {{ promo.title }}
+                                                &nbsp;|&nbsp; bestand: {{ promo.filetype }}
+                                                &nbsp;|&nbsp; afmetingen: {{ promo.dimensions }}
+
+                                                &nbsp;|&nbsp; tekst:
+                                                {% if promo.word_limit %} {{ promo.word_limit }} woorden
+                                                {% else %} geen
+                                                {% endif %}
+                                                <br>
+
+                                            {% endfor %}
+                                        </p>
+                                    {% else %}
+                                        <p>&emsp;Geen promomomenten.<br></p>
+                                    {% endif %}
+                                </div>
+
+                            {% endfor %}
+                        {% else %}
                             <div class="mx-3">
-                                <h6 class="mt-4">
-                                    {{ item.activity.title }}
-                                    <span class="activity-date">({{ item.activity.startdate }})</span>
-                                </h6>
-
-                                {% if item.promos %}
-                                    <p>
-                                        {% for promo in item.promos %}
-                                            &emsp;{{ promo.date }}
-                                            &nbsp;|&nbsp; {{ promo.title }}
-                                            &nbsp;|&nbsp; bestand: {{ promo.filetype }}
-                                            &nbsp;|&nbsp; afmetingen: {{ promo.dimensions }}
-
-                                            &nbsp;|&nbsp; tekst:
-                                            {% if promo.word_limit %} {{ promo.word_limit }} woorden
-                                            {% else %} geen
-                                            {% endif %}
-                                            <br>
-
-                                        {% endfor %}
-                                    </p>
-                                {% else %}
-                                    <p>&emsp;Geen promomomenten.<br></p>
-                                {% endif %}
+                                <p>Geen activiteiten.<br></p>
                             </div>
+                        {% endif %}
+                    </div>
+                </section>
+            {% endfor %}
+        {% else %}
+            <p>Geen organisatoren.</p>
+        {% endif %}
 
-                        {% endfor %}
-                    {% else %}
-                        <div class="mx-3">
-                            <p>Geen activiteiten.<br></p>
-                        </div>
-                    {% endif %}
-                </div>
-            </section>
-        {% endfor %}
     {% else %}
-        <p>Geen organisatoren.</p>
+    <p class="mt-5">Je hebt geen actieve kalender, ga naar 'Kalenders'.</p>
     {% endif %}
+
 </div>
 {% endblock %}
 

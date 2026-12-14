@@ -82,10 +82,14 @@ def calc_scheduled_promodate(activity_date: str, scheduled: Schedule, promotype:
 @app.get("/api/events")
 def events_api():
     """Retrieves all activities for the current user and formats them for FullCalendar."""
-    if "user_id" not in session:
+
+    user_id = session.get("user_id")
+    active_calendar_id = session.get("active_calendar_id")
+
+    if user_id is None or active_calendar_id is None:
         return jsonify([])
 
-    activities = Activity.query.filter_by(user_id=session["user_id"]).all()
+    activities = Activity.query.filter_by(user_id=user_id,calendar=active_calendar_id).all()
     events = []
     for activity in activities:
         events.append({
@@ -104,127 +108,136 @@ def events_api():
 @app.post("/api/events")
 def create_activity():
     """Creates a new activity in the database from the provided JSON data."""
-    try:
-        if "user_id" not in session:
-            return jsonify({"error": "Unauthorized"}), 401
 
-        user = User.query.get(session["user_id"])
-        if not user:
-            return jsonify({"error": "User not found"}), 404
+    if "active_calendar_id" not in session:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
-        data = request.json
-        if not data:
-            return jsonify({"error": "Invalid JSON data"}), 400
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
 
-        startdate_str = data.get("startdate")
-        enddate_str = data.get("enddate")
+    user = User.query.get(session["user_id"])
+    if not user:
+        return jsonify({"error": "User not found"}), 404
 
-        # If no enddate is provided, default to startdate + 1 day
-        if not enddate_str:
-            start_dt = datetime.strptime(startdate_str, "%Y-%m-%d")
-            enddate_str = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+    data = request.json
+    if not data:
+        return jsonify({"error": "Invalid JSON data"}), 400
 
-        new_activity = Activity(
-            user_id=user.id,
-            title=data.get("title"),
-            organiser=data.get("organiser"),
-            calendar=1,
-            startdate=startdate_str,
-            enddate=enddate_str
-        )
-        db.session.add(new_activity)
-        db.session.commit()
+    startdate_str = data.get("startdate")
+    enddate_str = data.get("enddate")
 
-        return jsonify({
-            "id": str(new_activity.id),
-            "title": new_activity.title,
-            "start": new_activity.startdate,
-            "end": new_activity.enddate,
-            "allDay": True,
-            "extendedProps": {
-                "eventType": "activity",
-                "organiser": new_activity.organiser
-            }
-        }), 201
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+    # If no enddate is provided, default to startdate + 1 day
+    if not enddate_str:
+        start_dt = datetime.strptime(startdate_str, "%Y-%m-%d")
+        enddate_str = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    new_activity = Activity(
+        user_id=user.id,
+        title=data.get("title"),
+        organiser=data.get("organiser"),
+        calendar=session["active_calendar_id"],
+        startdate=startdate_str,
+        enddate=enddate_str
+    )
+    db.session.add(new_activity)
+    db.session.commit()
+
+    return jsonify({
+        "id": str(new_activity.id),
+        "title": new_activity.title,
+        "start": new_activity.startdate,
+        "end": new_activity.enddate,
+        "allDay": True,
+        "extendedProps": {
+            "eventType": "activity",
+            "organiser": new_activity.organiser
+        }
+    }), 201
 
 @app.put("/api/events/<string:activity_id>")
 def update_activity(activity_id):
     """Updates an existing activity's details (title, organiser, or dates)."""
-    try:
-        if "user_id" not in session:
-            return jsonify({"error": "Unauthorized"}), 401
 
-        activity = Activity.query.get(int(activity_id))
-        if not activity:
-            return jsonify({"error": "Activity not found"}), 404
+    if "active_calendar_id" not in session:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
-        if activity.user_id != session["user_id"]:
-            return jsonify({"error": "Unauthorized"}), 403
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
 
-        data = request.json
-        if "title" in data:
-            activity.title = data["title"]
-        if "organiser" in data:
-            activity.organiser = data["organiser"]
-        if "startdate" in data:
-            activity.startdate = data["startdate"]
-        if "enddate" in data:
-            if data["enddate"]:
-                activity.enddate = data["enddate"]
-            else:
-                # Fallback to startdate + 1 day if enddate is somehow null/empty
-                start_dt = datetime.strptime(activity.startdate, "%Y-%m-%d")
-                activity.enddate = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+    activity = Activity.query.get(int(activity_id))
+    if not activity:
+        return jsonify({"error": "Activity not found"}), 404
 
-        db.session.commit()
-        return jsonify({
-            "id": str(activity.id),
-            "title": activity.title,
-            "start": activity.startdate,
-            "end": activity.enddate,
-            "allDay": True,
-            "extendedProps": {
-                "eventType": "activity",
-                "organiser": activity.organiser
-            }
-        })
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+    if activity.user_id != session["user_id"]:
+        return jsonify({"error": "Unauthorized"}), 403
+
+    data = request.json
+    if "title" in data:
+        activity.title = data["title"]
+    if "organiser" in data:
+        activity.organiser = data["organiser"]
+    if "startdate" in data:
+        activity.startdate = data["startdate"]
+    if "enddate" in data:
+        if data["enddate"]:
+            activity.enddate = data["enddate"]
+        else:
+            # Fallback to startdate + 1 day if enddate is somehow null/empty
+            start_dt = datetime.strptime(activity.startdate, "%Y-%m-%d")
+            activity.enddate = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    db.session.commit()
+    return jsonify({
+        "id": str(activity.id),
+        "title": activity.title,
+        "start": activity.startdate,
+        "end": activity.enddate,
+        "allDay": True,
+        "extendedProps": {
+            "eventType": "activity",
+            "organiser": activity.organiser
+        }
+    })
 
 @app.delete("/api/events/<string:activity_id>")
 def delete_activity(activity_id):
     """Deletes an activity from the database after verifying user permissions."""
-    try:
-        if "user_id" not in session:
-            return jsonify({"error": "Unauthorized"}), 401
 
-        activity = Activity.query.get(int(activity_id))
-        if not activity:
-            return jsonify({"error": "Activity not found"}), 404
+    if "active_calendar_id" not in session:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
-        if activity.user_id != session["user_id"]:
-            return jsonify({"error": "Unauthorized"}), 403
+    if "user_id" not in session:
+        return jsonify({"error": "Unauthorized"}), 401
 
-        db.session.delete(activity)
-        db.session.commit()
-        return jsonify({"status": "ok"})
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+    activity = Activity.query.filter_by(id=activity_id,user_id=session["user_id"],calendar=session["active_calendar_id"]).first()
+
+    if not activity:
+        return jsonify({"error": "Activity not found"}), 404
+
+
+    if Promo.query.filter_by(activity=activity.id).first():
+        return jsonify({
+            "error": "Activiteit heeft promomomenten en kan dus niet verwijderd worden."
+        }), 409
+
+    db.session.delete(activity)
+    db.session.commit()
+    return jsonify({"status": "ok"})
 
 @app.get("/api/promo-options")
 def promo_options_api():
     """Returns activities and promo types for the promo popup."""
     user_id = session.get("user_id")
+    active_calendar_id = session.get("active_calendar_id")
+
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
 
+    if active_calendar_id is None:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
+
     activities = (
-        Activity.query.filter_by(user_id=user_id)
+        Activity.query.filter_by(user_id=user_id,calendar=active_calendar_id)
         .order_by(Activity.startdate, Activity.id)
         .all()
     )
@@ -278,8 +291,13 @@ def remove_promotype():
 def promos_api():
     """Returns the user's promos as FullCalendar events."""
     user_id = session.get("user_id")
+    active_calendar_id = session.get("active_calendar_id")
+
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
+
+    if active_calendar_id is None:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
     rows = (
         db.session.query(Promo, Activity, Type, Organiser)
@@ -289,6 +307,7 @@ def promos_api():
         .filter(
             Promo.user_id == user_id,
             Activity.user_id == user_id,
+            Activity.calendar == active_calendar_id,
             Type.user_id == user_id
         )
         .all()
@@ -326,8 +345,13 @@ def promos_api():
 def create_promo():
     """Creates a promo linked to one of the user's activities and promo types."""
     user_id = session.get("user_id")
+    active_calendar_id = session.get("active_calendar_id")
+
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
+
+    if active_calendar_id is None:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -342,7 +366,7 @@ def create_promo():
         return jsonify({"error": "Invalid activity, type or date"}), 400
 
     # Make sure both referenced records belong to the current user.
-    activity = Activity.query.filter_by(id=activity_id, user_id=user_id).first()
+    activity = Activity.query.filter_by(id=activity_id, user_id=user_id, calendar=active_calendar_id).first()
     promo_type = Type.query.filter_by(id=type_id, user_id=user_id).first()
 
     if not activity or not promo_type:
@@ -374,8 +398,13 @@ def create_promo():
 def update_promo(promo_id):
     """Updates a promo's date, activity, or promo type."""
     user_id = session.get("user_id")
+    active_calendar_id = session.get("active_calendar_id")
+
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
+
+    if active_calendar_id is None:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -393,7 +422,7 @@ def update_promo(promo_id):
         return jsonify({"error": "Invalid date, activity or promo type"}), 400
 
     activity = Activity.query.filter_by(
-        id=activity_id, user_id=user_id
+        id=activity_id, user_id=user_id, calendar=active_calendar_id
     ).first()
     promo_type = Type.query.filter_by(
         id=type_id, user_id=user_id
@@ -439,10 +468,21 @@ def delete_promo(promo_id):
 @app.post("/api/generate_promos")
 def generate_promos():
     event_ids = request.form.getlist("event_ids")
-    user_id = session["user_id"]
+    user_id = session.get("user_id")
+    active_calendar_id = session.get("active_calendar_id")
+
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    if active_calendar_id is None:
+        return jsonify({"error": "Geen kalender geselecteerd"}), 401
+
 
     # query selected activities from database
-    activities = Activity.query.filter(Activity.id.in_(event_ids)).all()
+    activities = Activity.query.filter(and_(
+        Activity.id.in_(event_ids),
+        Activity.calendar == active_calendar_id
+    )).all()
 
     # Validate that event IDs belong to this user
     for activity in activities:
@@ -491,6 +531,7 @@ def organiser_api():
     """Retrieves all available organiser from the database for the dropdown menu."""
     if "user_id" not in session:
         return jsonify([])
+
     organiser = Organiser.query.all()
     return jsonify([{"id": str(o.id), "name": o.name} for o in organiser])
 
@@ -515,7 +556,7 @@ def remove_organiser():
 
 @app.route("/api/remove_scheduled", methods=["POST"])
 def remove_scheduled():
-    """Removes given organiser from database."""
+    """Removes given schedule-promoment from database."""
 
     #check and store data submission
     if not (scheduled_id := request.form.get("scheduled_id")):
@@ -528,13 +569,76 @@ def remove_scheduled():
 
     return redirect(url_for("schedule"))
 
+@app.route("/api/remove_calendar", methods=["POST"])
+def remove_calendar():
+    """Removes given calendar from database."""
+
+    #check and store data submission
+    if not (calendar_id := request.form.get("calendar_id")):
+        flash("Error: Geen gepland promomoment ontvangen")
+
+    del_calendar = Calendar.query.filter_by(id=calendar_id).first()
+
+    try:
+        db.session.delete(del_calendar)
+        db.session.commit()
+    except IntegrityError:
+        flash("Kalendar bevat activiteiten en kan dus niet verwijderd worden.")
+        return redirect(url_for("calendars"))
+
+    if del_calendar.id == session.get("active_calendar_id"):
+        session.pop("active_calendar_id", None)
+
+    return redirect(url_for("calendars"))
+
+@app.post("/api/kalenders/<int:calendar_id>/active")
+@login_required
+def set_active_calendar(calendar_id):
+    # check that calendar is owned by user
+    calendar = Calendar.query.filter_by(
+        id=calendar_id,
+        user_id=session["user_id"]
+    ).first_or_404()
+
+    session["active_calendar_id"] = calendar.id
+    return redirect(url_for("calendars"))
+
 # Page routes
 
 @app.route("/", methods=["GET", "POST"])
 @login_required
 def index():
     """Renders the main calendar page."""
-    return render_template("calendar.html")
+
+    active_calendar_id = session.get("active_calendar_id")
+
+    # render without calender is none is active, displays message instead
+    if not active_calendar_id:
+        return render_template("calendar.html")
+
+    else:
+        active_calendar = Calendar.query.filter_by(id=active_calendar_id,user_id=session["user_id"]).first()
+
+        if not active_calendar:
+            flash("Geen kalender met ID gevonden van gebruiker.")
+            return render_template("calendar.html")
+
+        start = date.fromisoformat(active_calendar.startdate)
+        end = date.fromisoformat(active_calendar.enddate)
+
+        end_exclusive = end + timedelta(days=1)
+
+        first_week = start - timedelta(days=start.weekday())
+        last_week = end - timedelta(days=end.weekday())
+        week_count = (last_week - first_week).days // 7 + 1
+
+        print(f"cal_id: {active_calendar_id}, start: {start}, end: {end_exclusive}, weeks: {week_count}")
+
+        return render_template("calendar.html",
+            active_calendar_id=active_calendar_id,
+            start=start,
+            end=end_exclusive,
+            week_count=week_count)
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -703,14 +807,46 @@ def promotypes():
     #render existing promotypes in a list under creation form
     users_promotypes = Type.query.filter_by(user_id=session["user_id"]).order_by(Type.title).all()
 
-
     return render_template("promotypes.html", colors=colors, type_list=users_promotypes)
 
 @app.route("/kalenders", methods=["GET", "POST"])
 def calendars():
     """Menu page for creating and managing custom kalendars for activities and promotion."""
 
-    return render_template("calendar_menu.html")
+    #if user submitted the form
+    if request.method == "POST":
+
+        #check and store data submission
+        if not (name := request.form.get("name")):
+            flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
+            return redirect(url_for("promotypes"))
+
+        #check and store data submission
+        if not (startdate := request.form.get("startdate")):
+            flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
+            return redirect(url_for("promotypes"))
+
+        #check and store data submission
+        if not (enddate := request.form.get("enddate")):
+            flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
+            return redirect(url_for("promotypes"))
+
+        new_calendar = Calendar(
+            user_id=session["user_id"],
+            name=name,
+            startdate=startdate,
+            enddate=enddate
+        )
+
+        db.session.add(new_calendar)
+        db.session.commit()
+
+        return redirect(url_for("calendars"))
+
+    #render existing calendars in a list under creation form
+    users_calendars = Calendar.query.filter_by(user_id=session["user_id"]).order_by(Calendar.enddate.desc()).all()
+
+    return render_template("calendar_menu.html", calendar_list=users_calendars, active_calendar_id=session.get("active_calendar_id"))
 
 @app.route("/promoschema", methods=["GET", "POST"])
 def schedule():
@@ -752,59 +888,65 @@ def export():
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
 
-    organisers = (
-        Organiser.query
-        .filter_by(user_id=user_id)
-        .order_by(Organiser.name)
-        .all()
-    )
+    active_calendar_id = session.get("active_calendar_id")
 
-    activities = (
-        Activity.query
-        .filter_by(user_id=user_id)
-        .order_by(Activity.startdate, Activity.title)
-        .all()
-    )
+    if not active_calendar_id:
+        return render_template("export.html")
 
-    activity_ids = [activity.id for activity in activities]
-    promos_by_activity = defaultdict(list)
-
-    # Load promos separately so activities without promos are still included.
-    if activity_ids:
-        promo_rows = (
-            db.session.query(Promo, Type)
-            .join(Type, Type.id == Promo.type)
-            .filter(
-                Promo.user_id == user_id,
-                Promo.activity.in_(activity_ids),
-                Type.user_id == user_id,
-            )
-            .order_by(Promo.date, Promo.id)
+    else:
+        organisers = (
+            Organiser.query
+            .filter_by(user_id=user_id)
+            .order_by(Organiser.name)
             .all()
         )
 
-        for promo, promo_type in promo_rows:
-            promos_by_activity[promo.activity].append({
-                "date": promo.date,
-                "title": promo_type.title,
-                "filetype": promo_type.filetype,
-                "dimensions": promo_type.dimensions,
-                "word_limit": promo_type.word_limit
+        activities = (
+            Activity.query
+            .filter_by(user_id=user_id)
+            .order_by(Activity.startdate, Activity.title)
+            .all()
+        )
+
+        activity_ids = [activity.id for activity in activities]
+        promos_by_activity = defaultdict(list)
+
+        # Load promos separately so activities without promos are still included.
+        if activity_ids:
+            promo_rows = (
+                db.session.query(Promo, Type)
+                .join(Type, Type.id == Promo.type)
+                .filter(
+                    Promo.user_id == user_id,
+                    Promo.activity.in_(activity_ids),
+                    Type.user_id == user_id,
+                )
+                .order_by(Promo.date, Promo.id)
+                .all()
+            )
+
+            for promo, promo_type in promo_rows:
+                promos_by_activity[promo.activity].append({
+                    "date": promo.date,
+                    "title": promo_type.title,
+                    "filetype": promo_type.filetype,
+                    "dimensions": promo_type.dimensions,
+                    "word_limit": promo_type.word_limit
+                })
+
+        activities_by_organiser = defaultdict(list)
+        for activity in activities:
+            activities_by_organiser[activity.organiser].append({
+                "activity": activity,
+                "promos": promos_by_activity[activity.id],
             })
 
-    activities_by_organiser = defaultdict(list)
-    for activity in activities:
-        activities_by_organiser[activity.organiser].append({
-            "activity": activity,
-            "promos": promos_by_activity[activity.id],
-        })
+        organiser_groups = [
+            {
+                "organiser": organiser,
+                "activities": activities_by_organiser[organiser.id],
+            }
+            for organiser in organisers
+        ]
 
-    organiser_groups = [
-        {
-            "organiser": organiser,
-            "activities": activities_by_organiser[organiser.id],
-        }
-        for organiser in organisers
-    ]
-
-    return render_template("export.html", organiser_groups=organiser_groups)
+        return render_template("export.html", organiser_groups=organiser_groups, active_calendar_id=active_calendar_id)

@@ -10,38 +10,58 @@
             <div class="d-flex align-items-center">
                 <h4 class="mx-2 text-nowrap">Kalender aanmaken</h4>
 
-                <input autocomplete="off" autofocus class="mx-2 form-control" name="name" placeholder="Naam" type="text">
+                <input required autocomplete="off" autofocus class="mx-2 form-control" name="name" placeholder="Naam" type="text">
 
                 <label style="margin-left:1rem;" for="startdate">Start</label>
-                <input autocomplete="off" class="mx-2 form-control" id="startdate" name="startdate" type="date">
+                <input required autocomplete="off" class="mx-2 form-control" id="startdate" name="startdate" type="date">
 
                 <label style="margin-left:1rem;" for="enddate">Einde</label>
-                <input autocomplete="off" class="mx-2 form-control" id="enddate" name="enddate" type="date">
+                <input required autocomplete="off" class="mx-2 form-control" id="enddate" name="enddate" type="date">
 
                 <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
     </form>
 
-    {% if results %}
-    <div>
-        <table class="table table-striped">
+    {% if calendar_list %}
+    <div class="px-5">
+        <table class="mx-2 table table-striped">
+
             <thead>
                 <tr>
-                    <th class="text-start">Title</th>
-                    <th class="text-start">Author</th>
-                    <th class="text-start">Year</th>
-                    <th class="text-end">ISBN</th>
+                    <th></th>
+                    <th class="text-start table-padding">Kalender</th>
+                    <th class="text-start table-padding">Startdatum</th>
+                    <th class="text-start table-padding">Einddatum</th>
                 </tr>
             </thead>
 
             <tbody>
-                {% for i in results %}
+                {% for calendar in calendar_list %}
                 <tr>
-                    <td class="text-start"><a href="{{url_for('book', isbn=i.isbn)}}">{{ i.title }}</td>
-                    <td class="text-start">{{ i.author }}</td>
-                    <td class="text-start">{{ i.year }}</td>
-                    <td class="text-end">{{ i.isbn }}</td>
+                    <td>
+                        <form method="post"
+                              action="{{ url_for('set_active_calendar', calendar_id=calendar.id) }}">
+                          <button class="btn btn-primary" style="width:70px;height:1.6rem;line-height:1px;"
+                                  type="submit"
+                                  {% if active_calendar and calendar.id == active_calendar.id %}disabled{% endif %}>
+                            {% if active_calendar_id and calendar.id == active_calendar_id %}
+                              Actief
+                            {% else %}
+                              Kies
+                            {% endif %}
+                          </button>
+                        </form>
+                    </td>
+                    <td class="text-start text-nowrap table-padding">{{ calendar.name }}</td>
+                    <td class="text-start text-nowrap table-padding">{{ calendar.startdate }}</td>
+                    <td class="text-start text-nowrap table-padding">{{ calendar.enddate }}</td>
+
+                    <td class="text-end">
+                        <form action="{{ url_for('remove_calendar') }}" method="POST">
+                          <button class="btn btn-danger x-button" name="calendar_id" value={{ calendar.id }} type="submit">x</button>
+                        </form>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
