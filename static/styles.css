@@ -1,6 +1,6 @@
 /* determine size of calendar, subtract header-menu thickness */
 #calendar {
-    height:calc(90vh - 56px);
+    height:calc(95vh - 56px);
     width:95vw;
 }
 

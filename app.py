@@ -694,7 +694,7 @@ def set_active_calendar(calendar_id):
     session["active_calendar_id"] = calendar.id
     return redirect(url_for("calendars"))
 
-@app.get("/google/connect")
+@app.get("/google/koppel")
 @login_required
 def google_connect():
     flow = Flow.from_client_secrets_file(
@@ -780,7 +780,7 @@ def google_callback():
         flash("Could not save the Google connection.")
         return redirect(url_for("calendars"))
 
-    flash("Google account successfully connected for export.")
+    flash("Google account succesvol gekoppeld voor export.")
     return redirect(url_for("google_calendar_selection"))
 
 @app.post("/google/export")
@@ -1284,7 +1284,7 @@ def promo_export():
 
         return render_template("promo_export.html", organiser_groups=organiser_groups, active_calendar_id=active_calendar_id)
 
-@app.route("/google/calendar_selection", methods=["GET", "POST"])
+@app.route("/google/kalender_selecteren", methods=["GET", "POST"])
 @login_required
 def google_calendar_selection():
     user = db.session.get(User, session["user_id"])
@@ -1350,7 +1350,7 @@ def google_calendar_selection():
             flash("Could not save your calendar selection.")
             return redirect(url_for("google_calendar_selection"))
 
-        flash("Google calendar successfully selected for export.")
+        flash("Google Calendar succesvol geselecteerd voor export.")
         return redirect(url_for("google_calendar_selection"))
 
     if not session.get("google_calendar_csrf"):
