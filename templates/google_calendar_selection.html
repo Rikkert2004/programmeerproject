@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+
+{% block title %}Google kalender{% endblock %}
+
+{% block main %}
+<div class="m-5">
+    <h4>Google Calendar voor Activiteiten</h4>
+    <p>Kies de Google kalender waarnaar je activiteiten wilt exporteren.</p>
+
+    {% if saved_calendar_unavailable %}
+        <p class="text-warning">
+            Je eerder gekozen kalender is niet meer beschikbaar.
+        </p>
+    {% endif %}
+
+    {% if google_calendars %}
+        <form class="m-5" action="{{ url_for('google_calendar_selection') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <select id="calendar_id" name="calendar_id" class="form-select" required>
+                <option value="" disabled {% if not selected_id %}selected{% endif %}>
+                    Kies een kalender
+                </option>
+
+                {% for calendar in google_calendars %}
+                    <option value="{{ calendar.id }}"
+                        {% if calendar.id == selected_id %}selected{% endif %}>
+                        {{ calendar.get("summaryOverride") or calendar.get("summary") or calendar.id }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="btn btn-primary mt-3">Opslaan</button>
+        </form>
+    {% else %}
+        <p>Geen kalenders gevonden waarin je mag schrijven.</p>
+    {% endif %}
+</div>
+{% endblock %}

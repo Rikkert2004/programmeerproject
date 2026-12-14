@@ -2,8 +2,6 @@ import os
 from shlex import join
 from sqlite3 import IntegrityError
 import requests
-from datetime import datetime, timedelta
-
 from flask import *
 from flask_session import Session
 from sqlalchemy import create_engine, and_
@@ -12,26 +10,59 @@ from sqlalchemy.orm import scoped_session, sessionmaker
 from werkzeug.security import check_password_hash, generate_password_hash
 from functools import wraps
 from tables import *
-from datetime import date, timedelta
+
+from datetime import date, timedelta, datetime
 from collections import defaultdict
 
+import json
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from google_auth_oauthlib.flow import Flow
+from cryptography.fernet import Fernet
+from dotenv import load_dotenv
+import secrets
+
+import uuid
+from googleapiclient.errors import HttpError
+
+# Global variables
+
+load_dotenv()
+
+DATABASE_URL = os.environ["DATABASE_URL"]
+FLASK_SECRET_KEY = os.environ["FLASK_SECRET_KEY"]
+GOOGLE_TOKEN_ENCRYPTION_KEY = os.environ["GOOGLE_TOKEN_ENCRYPTION_KEY"]
+GOOGLE_CLIENT_SECRETS_FILE = os.environ["GOOGLE_CLIENT_SECRETS_FILE"]
+GOOGLE_REDIRECT_URI = os.environ["GOOGLE_REDIRECT_URI"]
+
+GOOGLE_SCOPES = [
+    "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+    "https://www.googleapis.com/auth/calendar.events",
+]
+
+colors: list[str] = ["#FAC2C1", "#FBD3B4", "#F9E79F", "#BEECCE", "#B5E2F2", "#C7CFFF", "#E6CDF0"]
+
+weekdays: list[str] = ["mon","tue","wed","thu","fri","sat","sun"]
 
 
+
+# Flask Setup
 
 app = Flask(__name__)
 
-# Check for environment variable
-if not os.getenv("DATABASE_URL"):
-    raise RuntimeError("DATABASE_URL is not set")
+app.config["SQLALCHEMY_DATABASE_URI"] = DATABASE_URL
+app.config["SESSION_PERMANENT"] = True
+app.config["SESSION_TYPE"] = "filesystem"
+app.config["SECRET_KEY"] = FLASK_SECRET_KEY
+app.config["GOOGLE_TOKEN_ENCRYPTION_KEY"] = GOOGLE_TOKEN_ENCRYPTION_KEY
 
-app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL")
 db.init_app(app)
 
-# Configure session to use filesystem
-app.config["SESSION_PERMANENT"] = False
-app.config["SESSION_TYPE"] = "filesystem"
-
 Session(app)
+
+
+
+# Functions
 
 def login_required(f):
     """
@@ -46,13 +77,54 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-# Global variables
+def token_cipher():
+    key = GOOGLE_TOKEN_ENCRYPTION_KEY.encode("ascii")
+    return Fernet(key)
 
-colors: list[str] = ["#FAC2C1", "#FBD3B4", "#F9E79F", "#BEECCE", "#B5E2F2", "#C7CFFF", "#E6CDF0"]
+def encrypt_google_token(token):
+    return token_cipher().encrypt(token.encode("utf-8")).decode("ascii")
 
-weekdays: list[str] = ["mon","tue","wed","thu","fri","sat","sun"]
+def decrypt_google_token(encrypted_token):
+    return token_cipher().decrypt(
+        encrypted_token.encode("ascii")
+    ).decode("utf-8")
 
-# Functions
+def google_calendar_service(user):
+    with open(GOOGLE_CLIENT_SECRETS_FILE, encoding="utf-8") as file:
+        client = json.load(file)["web"]
+
+    credentials = Credentials(
+        token=None,
+        refresh_token=decrypt_google_token(user.google_refresh_token_enc),
+        token_uri=client["token_uri"],
+        client_id=client["client_id"],
+        client_secret=client["client_secret"],
+        scopes=GOOGLE_SCOPES,
+    )
+
+    return build(
+        "calendar",
+        "v3",
+        credentials=credentials,
+        cache_discovery=False,
+    )
+
+def writable_google_calendars(service):
+    calendars = []
+    page_token = None
+
+    while True:
+        result = service.calendarList().list(
+            minAccessRole="writer",
+            maxResults=250,
+            pageToken=page_token,
+            fields="nextPageToken,items(id,summary,summaryOverride,primary,accessRole)",
+        ).execute()
+
+        calendars.extend(result.get("items", []))
+        page_token = result.get("nextPageToken")
+        if not page_token:
+            return calendars
 
 def calc_scheduled_promodate(activity_date: str, scheduled: Schedule, promotype: Type):
     # calculate date with python dates (TODO: CHECK AND SKIP VACATION DAYS)
@@ -603,12 +675,245 @@ def set_active_calendar(calendar_id):
     session["active_calendar_id"] = calendar.id
     return redirect(url_for("calendars"))
 
+@app.get("/google/connect")
+@login_required
+def google_connect():
+    flow = Flow.from_client_secrets_file(
+        GOOGLE_CLIENT_SECRETS_FILE,
+        scopes=GOOGLE_SCOPES,
+    )
+    flow.redirect_uri = GOOGLE_REDIRECT_URI
+
+    authorization_url, state = flow.authorization_url(
+        access_type="offline",
+        include_granted_scopes="true",
+        prompt="consent",
+        autogenerate_code_verifier=True
+    )
+
+    session["google_oauth_code_verifier"] = flow.code_verifier
+
+    session["google_oauth_state"] = state
+    session["google_oauth_user_id"] = session["user_id"]
+    return redirect(authorization_url)
+
+@app.get("/google/callback")
+@login_required
+def google_callback():
+    expected_state = session.pop("google_oauth_state", None)
+    initiating_user_id = session.pop("google_oauth_user_id", None)
+    code_verifier = session.pop("google_oauth_code_verifier", None)
+
+    # Validate the OAuth transaction and the user who started it.
+    if (
+        not expected_state
+        or not code_verifier
+        or request.args.get("state") != expected_state
+        or initiating_user_id != session.get("user_id")
+    ):
+        return "Invalid OAuth transaction. Please try connecting again.", 400
+
+    if request.args.get("error"):
+        flash("Google account connection was cancelled.")
+        return redirect(url_for("calendars"))
+
+    code = request.args.get("code")
+    if not code:
+        return "Google did not return an authorization code.", 400
+
+    # Recreate the flow using the verifier from the original request.
+    flow = Flow.from_client_secrets_file(
+        GOOGLE_CLIENT_SECRETS_FILE,
+        scopes=GOOGLE_SCOPES,
+        state=expected_state,
+        code_verifier=code_verifier,
+        autogenerate_code_verifier=False,
+    )
+    flow.redirect_uri = GOOGLE_REDIRECT_URI
+
+    try:
+        flow.fetch_token(code=code)
+    except Exception:
+        app.logger.exception("Google OAuth token exchange failed")
+        flash("Could not connect to Google. Please try again.")
+        return redirect(url_for("calendars"))
+
+    user = db.session.get(User, initiating_user_id)
+    if user is None:
+        return "User not found.", 404
+
+    credentials = flow.credentials
+
+    # Keep an existing token if Google doesn't return a new one.
+    if credentials.refresh_token:
+        user.google_refresh_token_enc = encrypt_google_token(
+            credentials.refresh_token
+        )
+    elif not user.google_refresh_token_enc:
+        flash("Google did not provide a refresh token. Please try connecting again.")
+        return redirect(url_for("calendars"))
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Could not save Google refresh token")
+        flash("Could not save the Google connection.")
+        return redirect(url_for("calendars"))
+
+    flash("Google account successfully connected for export.")
+    return redirect(url_for("google_calendar_selection"))
+
+@app.post("/google/export")
+@login_required
+def google_calendar_export():
+    # Validate the form token.
+    submitted_token = request.form.get("csrf_token", "")
+    expected_token = session.get("google_export_csrf", "")
+
+    if not expected_token or not secrets.compare_digest(
+        submitted_token.encode("utf-8"),
+        expected_token.encode("utf-8"),
+    ):
+        flash("Ongeldig formulier. Vernieuw de pagina en probeer opnieuw.")
+        return redirect(url_for("index"))
+
+    user_id = session["user_id"]
+    active_calendar_id = session.get("active_calendar_id")
+
+    if not active_calendar_id:
+        flash("Er is geen actieve kalender geselecteerd.")
+        return redirect(url_for("index"))
+
+    # Verify that the active calendar belongs to this user.
+    active_calendar = Calendar.query.filter_by(
+        id=active_calendar_id,
+        user_id=user_id,
+    ).first()
+
+    if not active_calendar:
+        flash("De actieve kalender is niet gevonden.")
+        return redirect(url_for("index"))
+
+    user = db.session.get(User, user_id)
+    if user is None:
+        return "Gebruiker niet gevonden.", 404
+
+    if not user.google_refresh_token_enc:
+        flash("Koppel eerst je Google-account.")
+        return redirect(url_for("index"))
+
+    if not user.google_calendar_id:
+        flash("Selecteer eerst een Google-kalender voor de export.")
+        return redirect(url_for("index"))
+
+    activities = (
+        Activity.query
+        .filter_by(user_id=user_id, calendar=active_calendar_id)
+        .order_by(Activity.startdate, Activity.id)
+        .all()
+    )
+
+    if not activities:
+        flash("De actieve kalender bevat geen activiteiten om te exporteren.")
+        return redirect(url_for("index"))
+
+    created = 0
+    updated = 0
+
+    try:
+        service = google_calendar_service(user)
+
+        # Check that the selected destination is still writable.
+        writable_ids = {
+            calendar["id"]
+            for calendar in writable_google_calendars(service)
+            if calendar.get("id")
+        }
+        if user.google_calendar_id not in writable_ids:
+            flash("De geselecteerde Google-kalender is niet beschikbaar om naar te schrijven.")
+            return redirect(url_for("index"))
+
+        events = service.events()
+
+        for activity in activities:
+            start = date.fromisoformat(activity.startdate)
+            end = (
+                date.fromisoformat(activity.enddate)
+                if activity.enddate
+                else start + timedelta(days=1)
+            )
+
+            if end <= start:
+                raise ValueError(f"Ongeldige datums voor activiteit {activity.id}")
+
+            event_data = {
+                "summary": activity.title,
+                "start": {"date": start.isoformat()},
+                "end": {"date": end.isoformat()},
+            }
+
+            # Reserve an ID before making the Google request.
+            if not activity.google_id:
+                activity.google_id = uuid.uuid4().hex
+                db.session.commit()
+
+            event_id = activity.google_id
+
+            try:
+                # Update an event previously exported by this app.
+                events.patch(
+                    calendarId=user.google_calendar_id,
+                    eventId=event_id,
+                    body=event_data,
+                ).execute()
+                updated += 1
+
+            except HttpError as error:
+                if error.resp.status != 404:
+                    raise
+
+                # No event found with this ID: create it using the reserved ID.
+                try:
+                    events.insert(
+                        calendarId=user.google_calendar_id,
+                        body={"id": event_id, **event_data},
+                    ).execute()
+                    created += 1
+
+                except HttpError as insert_error:
+                    if insert_error.resp.status != 409:
+                        raise
+
+                    # Another request may have created it meanwhile.
+                    events.patch(
+                        calendarId=user.google_calendar_id,
+                        eventId=event_id,
+                        body=event_data,
+                    ).execute()
+                    updated += 1
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Google Calendar export failed")
+        flash(
+            f"Export gestopt. {created} aangemaakt en {updated} bijgewerkt. "
+            "Controleer de serverlog voor de fout."
+        )
+        return redirect(url_for("index"))
+
+    flash(f"Google Calendar export voltooid: {created} aangemaakt, {updated} bijgewerkt.")
+    return redirect(url_for("index"))
+
 # Page routes
 
 @app.route("/", methods=["GET", "POST"])
 @login_required
 def index():
     """Renders the main calendar page."""
+
+    if "google_export_csrf" not in session:
+        session["google_export_csrf"] = secrets.token_urlsafe(32)
 
     active_calendar_id = session.get("active_calendar_id")
 
@@ -881,8 +1186,8 @@ def schedule():
 
     return render_template("schedule.html", schedule=users_schedule, promotypes=users_promotypes)
 
-@app.get("/export")
-def export():
+@app.get("/promo_export")
+def promo_export():
     """Display this user's activities and promos grouped by organiser."""
     user_id = session.get("user_id")
     if user_id is None:
@@ -891,7 +1196,7 @@ def export():
     active_calendar_id = session.get("active_calendar_id")
 
     if not active_calendar_id:
-        return render_template("export.html")
+        return render_template("promo_export.html")
 
     else:
         organisers = (
@@ -926,6 +1231,9 @@ def export():
             )
 
             for promo, promo_type in promo_rows:
+                #deadline = promo.date.fromisoformat()
+                #deadline -= timedelta(days=2)
+
                 promos_by_activity[promo.activity].append({
                     "date": promo.date,
                     "title": promo_type.title,
@@ -949,4 +1257,90 @@ def export():
             for organiser in organisers
         ]
 
-        return render_template("export.html", organiser_groups=organiser_groups, active_calendar_id=active_calendar_id)
+        return render_template("promo_export.html", organiser_groups=organiser_groups, active_calendar_id=active_calendar_id)
+
+@app.route("/google/calendar_selection", methods=["GET", "POST"])
+@login_required
+def google_calendar_selection():
+    user = db.session.get(User, session["user_id"])
+    if user is None:
+        return "User not found.", 404
+
+    if not user.google_refresh_token_enc:
+        flash("Connect your Google account first.")
+        return redirect(url_for("calendars"))
+
+    # Check the form's CSRF token before processing a POST.
+    if request.method == "POST":
+        submitted_token = request.form.get("csrf_token", "")
+        expected_token = session.get("google_calendar_csrf", "")
+
+        if not expected_token or not secrets.compare_digest(
+            submitted_token.encode("utf-8"),
+            expected_token.encode("utf-8"),
+        ):
+            return "Invalid form token. Please try again.", 400
+
+    try:
+        service = google_calendar_service(user)
+        google_calendars = writable_google_calendars(service)
+    except Exception:
+        app.logger.exception("Could not load Google calendars")
+        flash("Could not load your Google calendars. Check the server log.")
+        return redirect(url_for("calendars"))
+
+    available_ids = {
+        calendar["id"]
+        for calendar in google_calendars
+        if calendar.get("id")
+    }
+
+    if request.method == "POST":
+        selected_id = request.form.get("calendar_id", "")
+
+        # Don't trust the submitted ID: check it against Google's list.
+        if selected_id not in available_ids:
+            flash("Please select a calendar that you have rights to.")
+            return redirect(url_for("google_calendar_selection"))
+
+        if selected_id != user.google_calendar_id:
+            exported_activity = (
+                Activity.query
+                .filter_by(user_id=user.id)
+                .filter(Activity.google_id.isnot(None))
+                .first()
+            )
+
+            if exported_activity:
+                flash("Changing the archive calendar after exporting is not supported yet.")
+                return redirect(url_for("google_calendar_selection"))
+
+        user.google_calendar_id = selected_id
+
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Could not save Google calendar selection")
+            flash("Could not save your calendar selection.")
+            return redirect(url_for("google_calendar_selection"))
+
+        flash("Google calendar successfully selected for export.")
+        return redirect(url_for("google_calendar_selection"))
+
+    if not session.get("google_calendar_csrf"):
+        session["google_calendar_csrf"] = secrets.token_urlsafe(32)
+
+    selected_id = (
+        user.google_calendar_id
+        if user.google_calendar_id in available_ids
+        else None
+    )
+
+    return render_template(
+        "google_calendar_selection.html",
+        google_calendars=google_calendars,
+        selected_id=selected_id,
+        saved_calendar_unavailable=bool(user.google_calendar_id and not selected_id),
+        csrf_token=session["google_calendar_csrf"],
+    )

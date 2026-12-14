@@ -430,6 +430,17 @@ document.addEventListener("DOMContentLoaded", () => {
           promoPopupError.textContent = promoOptionsLoadError;
       });
 
+  // ask for confirmation before exporting to google calendar
+  const google_export_form = document.getElementById("google-calendar-export");
+
+  google_export_form?.addEventListener("submit", () => {
+    if (!window.confirm("Wil je alle activiteiten in de actieve kalendar exporteren?")) {
+      event.preventDefault();
+      return;
+    }
+  });
+
+
   // make ID's of selected events available when submitting generate-promos-form
   const form = document.getElementById("generate-promos-form");
 

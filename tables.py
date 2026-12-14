@@ -8,6 +8,9 @@ class User(db.Model):
     username = db.Column(db.String, nullable=False)
     password = db.Column(db.String, nullable=False)
 
+    google_refresh_token_enc = db.Column(db.Text, nullable=True)
+    google_calendar_id = db.Column(db.String(512), nullable=True)
+
 class Calendar(db.Model):
     __tablename__ = "calendars"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -31,6 +34,8 @@ class Activity(db.Model):
     calendar = db.Column(db.Integer, db.ForeignKey("calendars.id"), nullable=False)
     startdate = db.Column(db.String, nullable=False)
     enddate = db.Column(db.String, nullable=False)
+
+    google_id = db.Column(db.String(1024), nullable=True)
     # locked?
 
 class Type(db.Model):

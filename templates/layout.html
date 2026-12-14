@@ -30,21 +30,37 @@
                             <li class="nav-item"><a class="nav-link" href="/promotypes">Promotypes</a></li>
                             <li class="nav-item"><a class="nav-link" href="/promoschema">Schema</a></li>
                             <li class="nav-item"><a class="nav-link" href="/kalenders">Kalenders</a></li>
-                            <li class="nav-item"><a class="nav-link" href="/export">Export</a></li>
+                            <li class="nav-item"><a class="nav-link" href="/promo_export">Promo-export</a></li>
+                            <li class="nav-item"><a class="nav-link" href="/google/connect">Google-Calendar</a></li>
 
                         </ul>
                         <ul class="navbar-nav ms-auto mt-2">
                             {% if request.endpoint == "index" %}
-                            <li class="nav-item d-flex align-items-center">
-                                <form id="generate-promos-form" action="{{ url_for('generate_promos') }}" method="post"">
+                            <li class="nav-item d-flex align-items-center mx-2">
+                                <form id="generate-promos-form" action="{{ url_for('generate_promos') }}" method="post">
                                     <button class="btn btn-sm btn-primary" type="submit">
                                         Promo genereren
                                     </button>
                                 </form>
                             </li>
+                            <li class="nav-item d-flex align-items-center mx-2">
+                                <form id="google-calendar-export"
+                                      action="{{ url_for('google_calendar_export') }}"
+                                      method="post"
+                                      onsubmit="this.querySelector('button').disabled = true;">
+
+                                    <input type="hidden"
+                                           name="csrf_token"
+                                           value="{{ session.get('google_export_csrf', '') }}">
+
+                                    <button class="btn btn-sm btn-primary" type="submit">
+                                        Google Calendar export
+                                    </button>
+                                </form>
+                            </li>
                             <!-- <li class="nav-item"><a class="nav-link" href="/">Select activities with no promo</a></li> -->
                             {% endif %}
-                            <li class="nav-item d-flex align-items-center mx-3">
+                            <li class="nav-item d-flex align-items-center mx-2">
                                 <input class="form-check-input me-2" type="checkbox" role="switch" id="promo-mode-toggle">
                                 <label class="form-check-label" for="promo-mode-toggle">Promo-modus</label>
                             </li>
