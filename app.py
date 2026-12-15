@@ -1,36 +1,36 @@
-import os
-from shlex import join
-from sqlite3 import IntegrityError
-import requests
-from flask import *
-from flask_session import Session
-from sqlalchemy import create_engine, and_
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import scoped_session, sessionmaker
-from werkzeug.security import check_password_hash, generate_password_hash
-from functools import wraps
-from tables import *
+# Standard library: dates, grouping, decorators, configuration and identifiers
+from collections import defaultdict  # Group activities and promos for export.
+from datetime import date, datetime, timedelta  # Parse and calculate calendar dates.
+from functools import wraps  # Preserve route metadata in the login decorator.
+import json  # Read the Google OAuth client configuration.
+import os  # Read application configuration from environment variables.
+import secrets  # Generate and compare form security tokens.
+import uuid  # Generate IDs for exported Google Calendar events.
 
-from datetime import date, timedelta, datetime
-from collections import defaultdict
+# Web application, sessions, database queries and passwords
+from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for  # Handle routes, requests, responses and sessions.
+from flask_session import Session  # Store Flask session data server-side.
+from sqlalchemy import and_  # Combine database query conditions.
+from sqlalchemy.exc import IntegrityError  # Handle database integrity constraints.
+from werkzeug.security import check_password_hash, generate_password_hash  # Verify and hash passwords.
 
-import json
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from google_auth_oauthlib.flow import Flow
-from cryptography.fernet import Fernet
-from dotenv import load_dotenv
-import secrets
+# Google Calendar, OAuth, token encryption and environment configuration
+from cryptography.fernet import Fernet  # Encrypt and decrypt Google refresh tokens.
+from dotenv import load_dotenv  # Load environment variables from a .env file.
+from google.oauth2.credentials import Credentials  # Build credentials from a refresh token.
+from google_auth_oauthlib.flow import Flow  # Manage the Google OAuth authorization flow.
+from googleapiclient.discovery import build  # Construct the Google Calendar API client.
+from googleapiclient.errors import HttpError  # Handle Google Calendar API errors.
 
-import uuid
-from googleapiclient.errors import HttpError
+# Application database and models
+from tables import Activity, Calendar, Organiser, Promo, Schedule, Type, User, db  # Access the database and application models.
 
+#################################################################################
 # Global variables
+#################################################################################
 
-load_dotenv()
+load_dotenv() # Load configuration before reading the required environment variables.
 
-DATABASE_URL = os.environ["DATABASE_URL"]
-FLASK_SECRET_KEY = os.environ["FLASK_SECRET_KEY"]
 GOOGLE_TOKEN_ENCRYPTION_KEY = os.environ["GOOGLE_TOKEN_ENCRYPTION_KEY"]
 GOOGLE_CLIENT_SECRETS_FILE = os.environ["GOOGLE_CLIENT_SECRETS_FILE"]
 GOOGLE_REDIRECT_URI = os.environ["GOOGLE_REDIRECT_URI"]
@@ -44,55 +44,64 @@ colors: list[str] = ["#FAC2C1", "#FBD3B4", "#F9E79F", "#BEECCE", "#B5E2F2", "#C7
 
 weekdays: list[str] = ["mon","tue","wed","thu","fri","sat","sun"]
 
-
-
+#################################################################################
 # Flask Setup
+#################################################################################
 
 app = Flask(__name__)
 
-app.config["SQLALCHEMY_DATABASE_URI"] = DATABASE_URL
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
 app.config["SESSION_PERMANENT"] = True
 app.config["SESSION_TYPE"] = "filesystem"
-app.config["SECRET_KEY"] = FLASK_SECRET_KEY
+app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
 app.config["GOOGLE_TOKEN_ENCRYPTION_KEY"] = GOOGLE_TOKEN_ENCRYPTION_KEY
 
 db.init_app(app)
-
 Session(app)
 
-
-
+#################################################################################
 # Functions
+#################################################################################
 
 def login_required(f):
-    """
-    Decorate routes to require login.
+    """Decorate routes to require login:
+    https://flask.palletsprojects.com/en/1.1.x/patterns/viewdecorators/"""
 
-    https://flask.palletsprojects.com/en/1.1.x/patterns/viewdecorators/
-    """
     @wraps(f)
     def decorated_function(*args, **kwargs):
+        """Redirect unauthenticated users before calling the wrapped route."""
+
         if session.get("user_id") is None:
             return redirect("/login")
         return f(*args, **kwargs)
     return decorated_function
 
 def token_cipher():
+    """Create a cipher for stored Google refresh tokens."""
+
     key = GOOGLE_TOKEN_ENCRYPTION_KEY.encode("ascii")
     return Fernet(key)
 
 def encrypt_google_token(token):
+    """Encrypt a Google refresh token for database storage."""
+
     return token_cipher().encrypt(token.encode("utf-8")).decode("ascii")
 
 def decrypt_google_token(encrypted_token):
+    """Decrypt a stored Google refresh token."""
+
     return token_cipher().decrypt(
         encrypted_token.encode("ascii")
     ).decode("utf-8")
 
 def google_calendar_service(user):
+    """Create an authenticated Google Calendar service for the user."""
+
+    # Read the OAuth client details used to refresh the user's credentials.
     with open(GOOGLE_CLIENT_SECRETS_FILE, encoding="utf-8") as file:
         client = json.load(file)["web"]
 
+    # Reconstruct credentials from the encrypted refresh token.
     credentials = Credentials(
         token=None,
         refresh_token=decrypt_google_token(user.google_refresh_token_enc),
@@ -110,9 +119,12 @@ def google_calendar_service(user):
     )
 
 def writable_google_calendars(service):
+    """Return all Google calendars the user can write to."""
+
     calendars = []
     page_token = None
 
+    # Follow each page of the CalendarList response until no pages remain.
     while True:
         result = service.calendarList().list(
             minAccessRole="writer",
@@ -127,6 +139,8 @@ def writable_google_calendars(service):
             return calendars
 
 def calc_scheduled_promodate(activity_date: str, scheduled: Schedule, promotype: Type):
+    """Calculate the scheduled promo date on an allowed weekday."""
+
     # calculate date with python dates (TODO: CHECK AND SKIP VACATION DAYS)
     promo_date = date.fromisoformat(activity_date) - timedelta(days=scheduled.days_ahead)
 
@@ -144,23 +158,28 @@ def calc_scheduled_promodate(activity_date: str, scheduled: Schedule, promotype:
     if not True in allowed_weekdays:
         return None
 
+    # Move backwards until the promo falls on an allowed day.
     while allowed_weekdays[promo_date.weekday()] == False:
         promo_date -= timedelta(days=1)
 
     return promo_date.isoformat()
 
+#################################################################################
 # API routes
+#################################################################################
 
 @app.get("/api/events")
 def events_api():
     """Return activities from the active calendar for FullCalendar."""
 
+    # An missing active calendar or missing user has no events to display.
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
 
     if user_id is None or active_calendar_id is None:
         return jsonify([])
 
+    # Load only activities belonging to this user and active calendar.
     activities = Activity.query.filter_by(
         user_id=user_id,
         calendar=active_calendar_id,
@@ -173,6 +192,7 @@ def events_api():
         .all()
     )
 
+    # Convert activities into FullCalendar events while retaining their raw titles in extendedProps.
     events = []
     for activity in activities:
         events.append({
@@ -194,15 +214,17 @@ def events_api():
 def create_activity():
     """Creates a new activity in the database from the provided JSON data."""
 
+    # Check that a calendar and user are present in the session.
     if "active_calendar_id" not in session:
         return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
     if "user_id" not in session:
-        return jsonify({"error": "Unauthorized"}), 401
+        return jsonify({"error": "Ongeautoriseerde gebruiken"}), 401
 
+    # Load the user and submitted JSON before constructing the activity.
     user = User.query.get(session["user_id"])
     if not user:
-        return jsonify({"error": "User not found"}), 404
+        return jsonify({"error": "Gebruiker niet gevonden"}), 404
 
     data = request.json
     if not data:
@@ -216,6 +238,7 @@ def create_activity():
         start_dt = datetime.strptime(startdate_str, "%Y-%m-%d")
         enddate_str = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
 
+    # Save the new activity in the active calendar.
     new_activity = Activity(
         user_id=user.id,
         title=data.get("title"),
@@ -227,6 +250,7 @@ def create_activity():
     db.session.add(new_activity)
     db.session.commit()
 
+    # Return the created activity in FullCalendar's event format.
     return jsonify({
         "id": str(new_activity.id),
         "title": new_activity.title,
@@ -243,19 +267,22 @@ def create_activity():
 def update_activity(activity_id):
     """Updates an existing activity's details (title, organiser, or dates)."""
 
+    # Require an active calendar and a logged-in user.
     if "active_calendar_id" not in session:
         return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
     if "user_id" not in session:
-        return jsonify({"error": "Unauthorized"}), 401
+        return jsonify({"error": "Ongeautoriseerde gebruiker"}), 401
 
+    # Find the activity and verify its owner before changing it.
     activity = Activity.query.get(int(activity_id))
     if not activity:
-        return jsonify({"error": "Activity not found"}), 404
+        return jsonify({"error": "Activiteit niet gevonden"}), 404
 
     if activity.user_id != session["user_id"]:
-        return jsonify({"error": "Unauthorized"}), 403
+        return jsonify({"error": "Ongeautoriseerde gebruiker"}), 403
 
+    # Apply only fields present in the submitted JSON.
     data = request.json
     if "title" in data:
         activity.title = data["title"]
@@ -271,6 +298,7 @@ def update_activity(activity_id):
             start_dt = datetime.strptime(activity.startdate, "%Y-%m-%d")
             activity.enddate = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
 
+    # Save and return the updated event.
     db.session.commit()
     return jsonify({
         "id": str(activity.id),
@@ -288,18 +316,21 @@ def update_activity(activity_id):
 def delete_activity(activity_id):
     """Deletes an activity from the database after verifying user permissions."""
 
+    # Require an active calendar and a logged-in user.
     if "active_calendar_id" not in session:
         return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
     if "user_id" not in session:
-        return jsonify({"error": "Unauthorized"}), 401
+        return jsonify({"error": "Ongeautoriseerde gebruiker"}), 401
 
+    # Find the activity in the user's active calendar.
     activity = Activity.query.filter_by(id=activity_id,user_id=session["user_id"],calendar=session["active_calendar_id"]).first()
 
     if not activity:
-        return jsonify({"error": "Activity not found"}), 404
+        return jsonify({"error": "Activiteit niet gevonden"}), 404
 
 
+    # Prevent deletion while the activity has linked promos.
     if Promo.query.filter_by(activity=activity.id).first():
         return jsonify({
             "error": "Activiteit heeft promomomenten en kan dus niet verwijderd worden."
@@ -312,6 +343,8 @@ def delete_activity(activity_id):
 @app.get("/api/promo-options")
 def promo_options_api():
     """Returns activities and promo types for the promo popup."""
+
+    # Require both a user and an active calendar for the popup options.
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
 
@@ -321,6 +354,7 @@ def promo_options_api():
     if active_calendar_id is None:
         return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
+    # Retrieve the user's activities and promo types in display order.
     activities = (
         Activity.query.filter_by(user_id=user_id,calendar=active_calendar_id)
         .order_by(Activity.startdate, Activity.id)
@@ -333,6 +367,7 @@ def promo_options_api():
         .all()
     )
 
+    # Return only the fields needed by the popup.
     return jsonify({
         "activities": [
             {
@@ -363,6 +398,7 @@ def remove_promotype():
 
     del_promotype = Type.query.filter_by(id=promotype_id).first()
 
+    # Roll back if a database constraint prevents deleting the promo type.
     try:
         db.session.delete(del_promotype)
         db.session.commit()
@@ -375,6 +411,8 @@ def remove_promotype():
 @app.get("/api/promos")
 def promos_api():
     """Returns the user's promos as FullCalendar events."""
+
+    # Require a user and active calendar before loading promo events.
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
 
@@ -384,6 +422,7 @@ def promos_api():
     if active_calendar_id is None:
         return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
+    # Join each promo to the activity, type and organiser used in its display.
     rows = (
         db.session.query(Promo, Activity, Type, Organiser)
         .join(Activity, Promo.activity == Activity.id)
@@ -398,6 +437,7 @@ def promos_api():
         .all()
     )
 
+    # Build one single-day FullCalendar event for each promo.
     events = []
     for promo, activity, promo_type, organiser in rows:
         # FullCalendar's end date is exclusive.
@@ -429,6 +469,8 @@ def promos_api():
 @app.post("/api/promos")
 def create_promo():
     """Creates a promo linked to one of the user's activities and promo types."""
+
+    # Check the session and ensure the request contains a JSON object.
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
 
@@ -457,6 +499,7 @@ def create_promo():
     if not activity or not promo_type:
         return jsonify({"error": "Activity or promo type not found"}), 404
 
+    # Construct the promo using the validated records and date.
     new_promo = Promo(
         user_id=user_id,
         activity=activity.id,
@@ -464,6 +507,7 @@ def create_promo():
         date=promo_date.isoformat()
     )
 
+    # Roll back and report an error if saving fails.
     try:
         db.session.add(new_promo)
         db.session.commit()
@@ -472,6 +516,7 @@ def create_promo():
         app.logger.exception("Could not save promo")
         return jsonify({"error": "Could not save promo"}), 500
 
+    # Return the saved record to the client.
     return jsonify({
         "id": new_promo.id,
         "activity": new_promo.activity,
@@ -482,6 +527,8 @@ def create_promo():
 @app.put("/api/promos/<int:promo_id>")
 def update_promo(promo_id):
     """Updates a promo's date, activity, or promo type."""
+
+    # Require a user, active calendar and JSON object.
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
 
@@ -495,10 +542,12 @@ def update_promo(promo_id):
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid JSON data"}), 400
 
+    # Load the promo belonging to the user.
     promo = Promo.query.filter_by(id=promo_id, user_id=user_id).first()
     if not promo:
         return jsonify({"error": "Promo not found"}), 404
 
+    # Validate and convert the submitted date and record IDs.
     try:
         promo_date = datetime.strptime(data.get("date"), "%Y-%m-%d").date()
         activity_id = int(data.get("activity"))
@@ -506,6 +555,7 @@ def update_promo(promo_id):
     except (TypeError, ValueError):
         return jsonify({"error": "Invalid date, activity or promo type"}), 400
 
+    # Verify that the selected activity and type belong to the user.
     activity = Activity.query.filter_by(
         id=activity_id, user_id=user_id, calendar=active_calendar_id
     ).first()
@@ -520,6 +570,7 @@ def update_promo(promo_id):
     promo.activity = activity.id
     promo.type = promo_type.id
 
+    # Save the changes or roll them back if the commit fails.
     try:
         db.session.commit()
     except Exception:
@@ -532,6 +583,8 @@ def update_promo(promo_id):
 @app.delete("/api/promos/<int:promo_id>")
 def delete_promo(promo_id):
     """Deletes a promo owned by the current user."""
+
+    # Find the requested promo for the logged-in user.
     user_id = session.get("user_id")
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
@@ -540,6 +593,7 @@ def delete_promo(promo_id):
     if not promo:
         return jsonify({"error": "Promo not found"}), 404
 
+    # Delete the promo or roll back a failed transaction.
     try:
         db.session.delete(promo)
         db.session.commit()
@@ -552,17 +606,22 @@ def delete_promo(promo_id):
 
 @app.post("/api/generate_promos")
 def generate_promos():
+    """Generate scheduled promos for the selected activities."""
+
+    # Read the current context and selected activity IDs.
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
 
     raw_event_ids = request.form.getlist("event_ids")
 
+    # Form values are strings, so convert IDs before querying integer columns.
     try:
         event_ids = [int(event_id) for event_id in raw_event_ids]
     except ValueError:
         flash("Ongeldige activiteit geselecteerd.")
         return redirect(url_for("index"))
 
+    # Require a logged-in user and active calendar.
     if user_id is None:
         return jsonify({"error": "Unauthorized"}), 401
 
@@ -614,12 +673,15 @@ def generate_promos():
 
             db.session.add(new_promo)
 
+    # Commit to databse after full process, no changes in case of error halfway.
     db.session.commit()
     return redirect(url_for("index"))
 
 @app.get("/api/organiser")
 def organiser_api():
     """Retrieves all available organiser from the database for the dropdown menu."""
+
+    # Return only the current user's organisers for the dropdown.
     if "user_id" not in session:
         return jsonify([])
 
@@ -636,6 +698,7 @@ def remove_organiser():
 
     del_organiser = Organiser.query.filter_by(id=organiser_id).first()
 
+    # Roll back when linked activities prevent deleting the organiser.
     try:
         db.session.delete(del_organiser)
         db.session.commit()
@@ -653,6 +716,7 @@ def remove_scheduled():
     if not (scheduled_id := request.form.get("scheduled_id")):
         flash("Error: Geen gepland promomoment ontvangen")
 
+    # Find and delete the requested scheduled promo.
     del_scheduled = Schedule.query.filter_by(id=scheduled_id).first()
 
     db.session.delete(del_scheduled)
@@ -670,6 +734,7 @@ def remove_calendar():
 
     del_calendar = Calendar.query.filter_by(id=calendar_id).first()
 
+    # Report an integrity error if activities still reference the calendar.
     try:
         db.session.delete(del_calendar)
         db.session.commit()
@@ -677,6 +742,7 @@ def remove_calendar():
         flash("Kalendar bevat activiteiten en kan dus niet verwijderd worden.")
         return redirect(url_for("calendars"))
 
+    # Clear the active selection if it was the calendar just removed.
     if del_calendar.id == session.get("active_calendar_id"):
         session.pop("active_calendar_id", None)
 
@@ -685,6 +751,8 @@ def remove_calendar():
 @app.post("/api/kalenders/<int:calendar_id>/active")
 @login_required
 def set_active_calendar(calendar_id):
+    """Set a calendar owned by the user as the active calendar."""
+
     # check that calendar is owned by user
     calendar = Calendar.query.filter_by(
         id=calendar_id,
@@ -697,12 +765,16 @@ def set_active_calendar(calendar_id):
 @app.get("/google/koppel")
 @login_required
 def google_connect():
+    """Start Google authorization for the logged-in user."""
+
+    # Configure the OAuth flow and callback URI.
     flow = Flow.from_client_secrets_file(
         GOOGLE_CLIENT_SECRETS_FILE,
         scopes=GOOGLE_SCOPES,
     )
     flow.redirect_uri = GOOGLE_REDIRECT_URI
 
+    # Request offline access and generate the authorization URL.
     authorization_url, state = flow.authorization_url(
         access_type="offline",
         include_granted_scopes="true",
@@ -710,6 +782,7 @@ def google_connect():
         autogenerate_code_verifier=True
     )
 
+    # Remember the verifier, state and initiating user for the callback.
     session["google_oauth_code_verifier"] = flow.code_verifier
 
     session["google_oauth_state"] = state
@@ -719,6 +792,9 @@ def google_connect():
 @app.get("/google/callback")
 @login_required
 def google_callback():
+    """Complete Google authorization and save the refresh token."""
+
+    # Retrieve and remove the saved authorization transaction.
     expected_state = session.pop("google_oauth_state", None)
     initiating_user_id = session.pop("google_oauth_user_id", None)
     code_verifier = session.pop("google_oauth_code_verifier", None)
@@ -732,8 +808,9 @@ def google_callback():
     ):
         return "Invalid OAuth transaction. Please try connecting again.", 400
 
+    # Validate the OAuth transaction and the user who started it.
     if request.args.get("error"):
-        flash("Google account connection was cancelled.")
+        flash("Google account koppeling geannuleerd.")
         return redirect(url_for("calendars"))
 
     code = request.args.get("code")
@@ -750,13 +827,15 @@ def google_callback():
     )
     flow.redirect_uri = GOOGLE_REDIRECT_URI
 
+    # Exchange the authorization code for Google credentials.
     try:
         flow.fetch_token(code=code)
     except Exception:
-        app.logger.exception("Google OAuth token exchange failed")
-        flash("Could not connect to Google. Please try again.")
+        app.logger.exception("Google OAuth token uitwisseling gefaald")
+        flash("Kon niet verbinden met Google. Probeer nogmaals.")
         return redirect(url_for("calendars"))
 
+    # Load the initiating user before saving their credentials.
     user = db.session.get(User, initiating_user_id)
     if user is None:
         return "User not found.", 404
@@ -769,15 +848,16 @@ def google_callback():
             credentials.refresh_token
         )
     elif not user.google_refresh_token_enc:
-        flash("Google did not provide a refresh token. Please try connecting again.")
+        flash("Google gaf geen token. Probeer nogmaals.")
         return redirect(url_for("calendars"))
 
+    # Save the token, rolling back if the database commit fails.
     try:
         db.session.commit()
     except Exception:
         db.session.rollback()
-        app.logger.exception("Could not save Google refresh token")
-        flash("Could not save the Google connection.")
+        app.logger.exception("Kon Google token niet opslaan.")
+        flash("Kon google koppeling niet opslaan.")
         return redirect(url_for("calendars"))
 
     flash("Google account succesvol gekoppeld voor export.")
@@ -786,6 +866,8 @@ def google_callback():
 @app.post("/google/export")
 @login_required
 def google_calendar_export():
+    """Create or update active-calendar activities in Google Calendar."""
+
     # Validate the form token.
     submitted_token = request.form.get("csrf_token", "")
     expected_token = session.get("google_export_csrf", "")
@@ -797,6 +879,7 @@ def google_calendar_export():
         flash("Ongeldig formulier. Vernieuw de pagina en probeer opnieuw.")
         return redirect(url_for("index"))
 
+    # Require an active calendar before attempting an export.
     user_id = session["user_id"]
     active_calendar_id = session.get("active_calendar_id")
 
@@ -814,6 +897,7 @@ def google_calendar_export():
         flash("De actieve kalender is niet gevonden.")
         return redirect(url_for("index"))
 
+    # Check that the user has connected Google and selected a destination.
     user = db.session.get(User, user_id)
     if user is None:
         return "Gebruiker niet gevonden.", 404
@@ -826,6 +910,7 @@ def google_calendar_export():
         flash("Selecteer eerst een Google-kalender voor de export.")
         return redirect(url_for("index"))
 
+    # Load the active calendar's activities in date order.
     activities = (
         Activity.query
         .filter_by(user_id=user_id, calendar=active_calendar_id)
@@ -837,9 +922,11 @@ def google_calendar_export():
         flash("De actieve kalender bevat geen activiteiten om te exporteren.")
         return redirect(url_for("index"))
 
+    # Track events created and updated in Google Calendar
     created = 0
     updated = 0
 
+    # Stop the export and report partial progress if any operation fails.
     try:
         service = google_calendar_service(user)
 
@@ -855,12 +942,14 @@ def google_calendar_export():
 
         events = service.events()
 
+        # Fetch organiser names once for the event summaries.
         organiser_names = dict(
             db.session.query(Organiser.id, Organiser.name)
             .filter(Organiser.user_id == user_id)
             .all()
         )
 
+        # Prepare and export each activity as an all-day event.
         for activity in activities:
             start = date.fromisoformat(activity.startdate)
             end = (
@@ -885,6 +974,7 @@ def google_calendar_export():
 
             event_id = activity.google_id
 
+            # Try updating first so previously exported events retain their IDs.
             try:
                 # Update an event previously exported by this app.
                 events.patch(
@@ -920,7 +1010,7 @@ def google_calendar_export():
 
     except Exception:
         db.session.rollback()
-        app.logger.exception("Google Calendar export failed")
+        app.logger.exception("Google Calendar export gefaald")
         flash(
             f"Export gestopt. {created} aangemaakt en {updated} bijgewerkt. "
             "Controleer de serverlog voor de fout."
@@ -930,13 +1020,16 @@ def google_calendar_export():
     flash(f"Google Calendar export voltooid: {created} aangemaakt, {updated} bijgewerkt.")
     return redirect(url_for("index"))
 
+#################################################################################
 # Page routes
+#################################################################################
 
 @app.route("/", methods=["GET", "POST"])
 @login_required
 def index():
     """Renders the main calendar page."""
 
+    # Create an export form token for this session if one does not exist.
     if "google_export_csrf" not in session:
         session["google_export_csrf"] = secrets.token_urlsafe(32)
 
@@ -947,22 +1040,23 @@ def index():
         return render_template("calendar.html")
 
     else:
+        # Load the user's active calendar before calculating its display range.
         active_calendar = Calendar.query.filter_by(id=active_calendar_id,user_id=session["user_id"]).first()
 
         if not active_calendar:
             flash("Geen kalender met ID gevonden van gebruiker.")
             return render_template("calendar.html")
 
+        # Convert the inclusive calendar end to FullCalendar's exclusive end.
         start = date.fromisoformat(active_calendar.startdate)
         end = date.fromisoformat(active_calendar.enddate)
 
         end_exclusive = end + timedelta(days=1)
 
+        # Count the calendar weeks touched by the selected date range.
         first_week = start - timedelta(days=start.weekday())
         last_week = end - timedelta(days=end.weekday())
         week_count = (last_week - first_week).days // 7 + 1
-
-        print(f"cal_id: {active_calendar_id}, start: {start}, end: {end_exclusive}, weeks: {week_count}")
 
         return render_template("calendar.html",
             active_calendar_id=active_calendar_id,
@@ -973,6 +1067,7 @@ def index():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     """Handles user login by verifying credentials and storing the user ID in the session."""
+
     # Forget any user_id
     session.clear()
 
@@ -1007,6 +1102,7 @@ def login():
 @app.route("/logout")
 def logout():
     """Clears the user session and redirects to the login page."""
+
     # Forget any user_id
     session.clear()
 
@@ -1016,6 +1112,7 @@ def logout():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """Handles user registration by verifying inputs and saving a new user to the database."""
+
     # Forget any user_id
     session.clear()
 
@@ -1026,7 +1123,7 @@ def register():
     #if user submitted the form
     else:
 
-        #ensure username was submitted
+        # Ensure username was submitted
         if not request.form.get("username"):
             return render_template("apology.html", top=403, bottom="must provide username")
 
@@ -1058,6 +1155,7 @@ def register():
 @app.route("/organisatoren", methods=["GET", "POST"])
 def organisers():
     """Menu page for creating and managing custom organisers of activities and promotion."""
+
     #if user submitted the form
     if request.method == "POST":
 
@@ -1066,6 +1164,7 @@ def organisers():
             flash("Error: Geen data ontvangen voor invulveld 'Organisator'.")
             return redirect(url_for("organisers"))
 
+        # Save the organiser for the current user.
         new_organiser = Organiser(user_id=session["user_id"], name=organiser)
         db.session.add(new_organiser)
         db.session.commit()
@@ -1079,6 +1178,7 @@ def organisers():
 @app.route("/promotypes", methods=["GET", "POST"])
 def promotypes():
     """Menu page for creating and managing custom types for promotion moments."""
+
     #if user submitted the form
     if request.method == "POST":
 
@@ -1107,10 +1207,12 @@ def promotypes():
             flash("Error: Geen data ontvangen voor checkboxes 'Dagen van de week'.")
             return redirect(url_for("promotypes"))
 
+        # Store an empty optional word limit as NULL.
         word_limit = request.form.get("word_limit")
         if word_limit == '':
             word_limit = None;
 
+        # Create the promo type and its allowed-weekday flags.
         new_promotype = Type(
             user_id=session["user_id"],
             title=title,
@@ -1128,7 +1230,6 @@ def promotypes():
             sat="sat" in allowed_days,
             sun="sun" in allowed_days,
         )
-
         db.session.add(new_promotype)
         db.session.commit()
 
@@ -1161,13 +1262,13 @@ def calendars():
             flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
             return redirect(url_for("promotypes"))
 
+        # Create and save the calendar using the submitted date range.
         new_calendar = Calendar(
             user_id=session["user_id"],
             name=name,
             startdate=startdate,
             enddate=enddate
         )
-
         db.session.add(new_calendar)
         db.session.commit()
 
@@ -1181,6 +1282,7 @@ def calendars():
 @app.route("/promoschema", methods=["GET", "POST"])
 def schedule():
     """Menu page for creating and editing a standard promo-schedule for activities."""
+
     #if user submitted the form
     if request.method == "POST":
 
@@ -1193,8 +1295,12 @@ def schedule():
             flash("Error: Geen data ontvangen voor invulveld 'Minimum dagen vooraf'.")
             return redirect(url_for("schedule"))
 
-        new_scheduled_promo = Schedule(user_id=session["user_id"], type=scheduled_type_id, days_ahead=days_ahead)
-
+        # Save the new schedule entry for the current user.
+        new_scheduled_promo = Schedule(
+            user_id=session["user_id"],
+            type=scheduled_type_id,
+            days_ahead=days_ahead
+        )
         db.session.add(new_scheduled_promo)
         db.session.commit()
 
@@ -1214,9 +1320,11 @@ def schedule():
 @app.get("/promo_export")
 def promo_export():
     """Display this user's activities and promos grouped by organiser."""
+
+    # Require a user and show an empty page when no calendar is active.
     user_id = session.get("user_id")
     if user_id is None:
-        return jsonify({"error": "Unauthorized"}), 401
+        return jsonify({"error": "Ongeautoriseerde gebruiker"}), 401
 
     active_calendar_id = session.get("active_calendar_id")
 
@@ -1224,6 +1332,7 @@ def promo_export():
         return render_template("promo_export.html")
 
     else:
+        # Load the user's organisers and activities in display order.
         organisers = (
             Organiser.query
             .filter_by(user_id=user_id)
@@ -1255,9 +1364,10 @@ def promo_export():
                 .all()
             )
 
+            # Group each promo's display fields under its activity ID.
             for promo, promo_type in promo_rows:
-                #deadline = promo.date.fromisoformat()
-                #deadline -= timedelta(days=2)
+                #TODO: calculate and display a deadline date instead of displaying post-date
+                #deadline = promo.date.fromisoformat() - timedelta(days=2)
 
                 promos_by_activity[promo.activity].append({
                     "date": promo.date,
@@ -1267,6 +1377,7 @@ def promo_export():
                     "word_limit": promo_type.word_limit
                 })
 
+        # Group activities and their promos by organiser for the template.
         activities_by_organiser = defaultdict(list)
         for activity in activities:
             activities_by_organiser[activity.organiser].append({
@@ -1287,12 +1398,15 @@ def promo_export():
 @app.route("/google/kalender_selecteren", methods=["GET", "POST"])
 @login_required
 def google_calendar_selection():
+    """Display and save the user's writable Google Calendar selection."""
+
+    # Require a user with a connected Google account.
     user = db.session.get(User, session["user_id"])
     if user is None:
-        return "User not found.", 404
+        return "Gebruiker niet gevonden.", 404
 
     if not user.google_refresh_token_enc:
-        flash("Connect your Google account first.")
+        flash("Verbind eerst je Google account.")
         return redirect(url_for("calendars"))
 
     # Check the form's CSRF token before processing a POST.
@@ -1306,14 +1420,16 @@ def google_calendar_selection():
         ):
             return "Invalid form token. Please try again.", 400
 
+    # Load writable calendars from Google or report the failure.
     try:
         service = google_calendar_service(user)
         google_calendars = writable_google_calendars(service)
     except Exception:
-        app.logger.exception("Could not load Google calendars")
-        flash("Could not load your Google calendars. Check the server log.")
+        app.logger.exception("Kon Google Calendars niet laden.")
+        flash("Kon Google Calendars niet laden. Check de server log.")
         return redirect(url_for("calendars"))
 
+    # Build the set of IDs that may be selected.
     available_ids = {
         calendar["id"]
         for calendar in google_calendars
@@ -1325,9 +1441,10 @@ def google_calendar_selection():
 
         # Don't trust the submitted ID: check it against Google's list.
         if selected_id not in available_ids:
-            flash("Please select a calendar that you have rights to.")
+            flash("Selecteer een Google Calendar waartoe je bewerkingsrechten hebt.")
             return redirect(url_for("google_calendar_selection"))
 
+        # Keep the existing destination if any activity already has an export ID.
         if selected_id != user.google_calendar_id:
             exported_activity = (
                 Activity.query
@@ -1337,25 +1454,28 @@ def google_calendar_selection():
             )
 
             if exported_activity:
-                flash("Changing the archive calendar after exporting is not supported yet.")
+                flash("!!! Changing the archive calendar after exporting is not supported yet.")
                 return redirect(url_for("google_calendar_selection"))
 
         user.google_calendar_id = selected_id
 
+        # Save the selection or roll back a failed commit.
         try:
             db.session.commit()
         except Exception:
             db.session.rollback()
-            app.logger.exception("Could not save Google calendar selection")
-            flash("Could not save your calendar selection.")
+            app.logger.exception("Kon de geselecteerde Google Calendar niet opslaan.")
+            flash("Kon de geselecteerde Google Calendar niet opslaan.")
             return redirect(url_for("google_calendar_selection"))
 
         flash("Google Calendar succesvol geselecteerd voor export.")
         return redirect(url_for("google_calendar_selection"))
 
+    # Create a token for the form if the session does not already have one.
     if not session.get("google_calendar_csrf"):
         session["google_calendar_csrf"] = secrets.token_urlsafe(32)
 
+    # Show the saved selection only if it is still available.
     selected_id = (
         user.google_calendar_id
         if user.google_calendar_id in available_ids
