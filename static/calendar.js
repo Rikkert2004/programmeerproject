@@ -258,7 +258,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
       }
 
-      saveActivity(info.event.id, info.event.startStr, info.event.endStr);
+      saveActivityDates(info.event.id, info.event.startStr, info.event.endStr);
   }
 
   /** Store calendar scroll progress for next load */
