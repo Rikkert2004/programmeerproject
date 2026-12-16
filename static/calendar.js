@@ -75,10 +75,6 @@ function deleteActivity() {
   });
 }
 
-/////////////////////////////////////////////
-/* SHARED POPUP DISMISSAL EVENTS */
-/////////////////////////////////////////////
-
 // Close either popup when its overlay is clicked.
 popupOverlay.addEventListener('click', closePopups);
 promoPopupOverlay.addEventListener('click', closePopups);
@@ -505,33 +501,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Ask for confirmation before exporting to Google Calendar.
   const google_export_form = document.getElementById("google-calendar-export");
-  google_export_form?.addEventListener("submit", () => {
+  google_export_form?.addEventListener("submit", (submitEvent) => {
     if (!window.confirm("Wil je alle activiteiten in de actieve kalendar exporteren?")) {
-      event.preventDefault();
+      submitEvent.preventDefault();
       return;
     }
+
+    google_export_form.querySelector('button[type="submit"]').disabled = true;
   });
 
   // Add selected activity IDs to the promo-generation form before submission.
   const form = document.getElementById("generate-promos-form");
-  form?.addEventListener("submit", () => {
+  form?.addEventListener("submit", (submitEvent) => {
     // Require at least one selected event before generating promos.
     if (selectedEventIds.length === 0) {
-      event.preventDefault();
+      submitEvent.preventDefault();
       alert("Er moet ten minste 1 activiteit geselecteerd zijn.");
       return;
     }
 
     // Prevent promo events from being included in activity selection.
     if (selectedEventIds.some(id => !/^\d+$/.test(String(id)))) {
-      event.preventDefault();
+      submitEvent.preventDefault();
       alert("Er mogen geen promomomenten geselecteerd zijn.");
       return;
     }
 
     // Confirm the generation action before adding IDs to the form.
     if (!window.confirm("Wil je promomomenten genereren voor elke geselecteerde activiteit?")) {
-      event.preventDefault();
+      submitEvent.preventDefault();
       return;
     }
 

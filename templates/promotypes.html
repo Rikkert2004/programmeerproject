@@ -58,7 +58,7 @@
                 </div>
             </div>
 
-            <!-- text inputs -->
+            <!-- text input fields -->
             <div class="d-flex">
                 <input required autocomplete="off" autofocus class="mx-2 form-control" name="title" placeholder="Naam" type="text">
 
@@ -88,6 +88,7 @@
     });
     </script>
 
+    <!-- display table of existing promotypes, with delete button -->
     {% if type_list %}
     <div class="px-5" style="width:100%;">
         <table class="mx-2 table table-striped">
@@ -115,6 +116,7 @@
                     <td class="text-start text-nowrap">
                         {% if type.word_limit %} {{ type.word_limit }} {% else %} geen tekst {% endif %}
                     </td>
+                    <!-- display allowed days of the week, disallowed is strikethrough -->
                     <td class="text-end text-nowrap table-padding">
                         {% if type.mon %} MA&nbsp; {% else %} <s>MA</s>&nbsp; {% endif %}
                         {% if type.tue %} DI&nbsp; {% else %} <s>DI</s>&nbsp; {% endif %}

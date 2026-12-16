@@ -9,8 +9,10 @@
 <div class="text-start px-5 mt-3" style="width:auto;">
     <h4 class="mb-3">Promoschema's per organisator</h4>
 
+    <!-- only display if there is an active calender -->
     {% if active_calendar_id %}
 
+        <!-- display textual promoschedule for each organiser, with copy buttons -->
         {% if organiser_groups %}
             {% for group in organiser_groups %}
                 <section class="position-relative">
@@ -27,7 +29,8 @@
                         <h5>{{ group.organiser.name }}</h5>
 
                         <!-- TODO: <p>Standaard bericht<br></p> -->
-                        <p></p>
+
+                        <p></p> <!-- add spacing for copied text -->
 
                         {% if group.activities %}
                             {% for item in group.activities %}
@@ -38,7 +41,7 @@
                                     </h6>
 
                                     {% if item.promos %}
-                                        <p>
+                                        <p> <!-- add formatting for copied text -->
                                             {% for promo in item.promos %}
                                                 &emsp;{{ promo.date }}
                                                 &nbsp;|&nbsp; {{ promo.title }}
@@ -54,12 +57,14 @@
                                             {% endfor %}
                                         </p>
                                     {% else %}
+                                        <!-- display message if activity has no promomoments -->
                                         <p>&emsp;Geen promomomenten.<br></p>
                                     {% endif %}
                                 </div>
 
                             {% endfor %}
                         {% else %}
+                            <!-- display message if organiser has no activities -->
                             <div class="mx-3">
                                 <p>Geen activiteiten.<br></p>
                             </div>
@@ -68,9 +73,11 @@
                 </section>
             {% endfor %}
         {% else %}
+            <!-- display message if there are no organisers -->
             <p>Geen organisatoren.</p>
         {% endif %}
 
+    <!-- If no active calendar, display message -->
     {% else %}
     <p class="mt-5">Je hebt geen actieve kalender, ga naar 'Kalenders'.</p>
     {% endif %}

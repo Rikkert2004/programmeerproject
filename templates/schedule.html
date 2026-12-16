@@ -6,6 +6,7 @@
 
 {% block main %}
 
+    <!-- input form for standardized scheduled promomoments -->
     <form action="{{ url_for('schedule') }}" method="post" class="vw-100">
         <div class="form-group m-5">
             <div class="d-flex">
@@ -25,6 +26,7 @@
         </div>
     </form>
 
+    <!-- display table of existing scheduled promomoments, with delete button -->
     {% if schedule %}
     <div>
         <table class="table table-striped">
