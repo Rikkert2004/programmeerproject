@@ -263,7 +263,7 @@ def create_activity():
         }
     }), 201
 
-@app.put("/api/events/<string:activity_id>")
+@app.put("/api/events/<int:activity_id>")
 def update_activity(activity_id):
     """Updates an existing activity's details (title, organiser, or dates)."""
 
@@ -731,7 +731,7 @@ def remove_calendar():
     if not (calendar_id := request.form.get("calendar_id")):
         flash("Error: Geen gepland promomoment ontvangen")
 
-    del_calendar = Calendar.query.filter_by(id=calendar_id).first()
+    del_calendar = Calendar.query.filter_by(id=int(calendar_id)).first()
 
     # Report an integrity error if activities still reference the calendar.
     try:
@@ -1261,17 +1261,21 @@ def calendars():
         #check and store data submission
         if not (name := request.form.get("name")):
             flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
-            return redirect(url_for("promotypes"))
+            return redirect(url_for("calendars"))
 
         #check and store data submission
         if not (startdate := request.form.get("startdate")):
-            flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
-            return redirect(url_for("promotypes"))
+            flash("Error: Geen data ontvangen voor invulveld 'Startdatum'.")
+            return redirect(url_for("calendars"))
 
         #check and store data submission
         if not (enddate := request.form.get("enddate")):
-            flash("Error: Geen data ontvangen voor invulveld 'Naam'.")
-            return redirect(url_for("promotypes"))
+            flash("Error: Geen data ontvangen voor invulveld 'Einddatum'.")
+            return redirect(url_for("calendars"))
+
+        if startdate >= enddate:
+            flash("Einddatum moet later zijn dan startdatum")
+            return redirect(url_for("calendars"))
 
         # Create and save the calendar using the submitted date range.
         new_calendar = Calendar(

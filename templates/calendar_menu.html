@@ -5,27 +5,43 @@
 {% endblock %}
 
 {% block main %}
+    <!-- Load Air Datepicker's popup-calendar styles. -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/air-datepicker@3.5.3/air-datepicker.css">
 
-    <!-- input form for creating calendars -->
-    <form action="{{ url_for('calendars') }}" method="post" class="vw-100">
+    <!-- Use Bootstrap blue for the date picker's selected and accent states. -->
+    <style>
+        .air-datepicker {
+            --adp-accent-color: #0d6efd;
+            --adp-color-current-date: #0d6efd;
+            --adp-day-name-color: #0d6efd;
+            --adp-cell-background-color-selected: #0d6efd;
+            --adp-cell-background-color-selected-hover: #0b5ed7;
+        }
+    </style>
+
+    <!-- Form for creating a calendar. -->
+    <form id="calendar-create-form" action="{{ url_for('calendars') }}" method="post" class="vw-100">
         <div class="form-group m-5">
             <div class="d-flex align-items-center">
                 <h4 class="mx-2 text-nowrap">Kalender aanmaken</h4>
 
-                <input required autocomplete="off" autofocus class="mx-2 form-control" name="name" placeholder="Naam" type="text">
+                <input required autocomplete="off" autofocus class="mx-2 form-control" id="name" name="name" placeholder="Naam" type="text">
 
-                <label style="margin-left:1rem;" for="startdate">Start</label>
-                <input required autocomplete="off" class="mx-2 form-control" id="startdate" name="startdate" type="date">
+                <!-- These fields accept typing and also open their visual date pickers. -->
+                <label style="margin-left:1rem;" for="startdate-picker">Start</label>
+                <input required autocomplete="off" class="mx-2 form-control" id="startdate-picker" placeholder="dd-mm-yyyy" type="text">
+                <input id="startdate" name="startdate" type="hidden">
 
-                <label style="margin-left:1rem;" for="enddate">Einde</label>
-                <input required autocomplete="off" class="mx-2 form-control" id="enddate" name="enddate" type="date">
+                <label style="margin-left:1rem;" for="enddate-picker">Einde</label>
+                <input required autocomplete="off" class="mx-2 form-control" id="enddate-picker" placeholder="dd-mm-yyyy" type="text">
+                <input id="enddate" name="enddate" type="hidden">
 
                 <button class="mx-2 btn btn-primary" type="submit">Opslaan</button>
             </div>
         </div>
     </form>
 
-    <!-- display table of existing calendars, including delete button and active calendar selection buttons -->
+    <!-- Display existing calendars, with controls to select or delete one. -->
     {% if calendar_list %}
     <div class="px-5">
         <table class="mx-2 table table-striped">
@@ -72,4 +88,114 @@
     </div>
     {% endif %}
 
+{% endblock %}
+
+{% block scripts %}
+    <!-- Load Air Datepicker after the calendar form is in the page. -->
+    <script src="https://cdn.jsdelivr.net/npm/air-datepicker@3.5.3/air-datepicker.js"></script>
+    <script>
+        // Convert a selected local date to the ISO value expected by the Flask route.
+        function toIsoDate(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, "0");
+            const day = String(date.getDate()).padStart(2, "0");
+            return `${year}-${month}-${day}`;
+        }
+
+        // Parse only valid dates written as dd-mm-yyyy.
+        function parseTypedDate(value) {
+            const match = value.trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+            if (!match) return null;
+
+            const day = Number(match[1]);
+            const month = Number(match[2]);
+            const year = Number(match[3]);
+            const date = new Date(year, month - 1, day);
+
+            // Reject impossible dates such as 31-02-2026 instead of rolling them over.
+            if (
+                date.getFullYear() !== year ||
+                date.getMonth() !== month - 1 ||
+                date.getDate() !== day
+            ) {
+                return null;
+            }
+
+            return date;
+        }
+
+        // Define Dutch calendar labels regardless of the browser's locale.
+        const dutchDatepickerLocale = {
+            days: ["Zondag", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag"],
+            daysShort: ["Zon", "Maa", "Din", "Woe", "Don", "Vri", "Zat"],
+            daysMin: ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"],
+            months: ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"],
+            monthsShort: ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+            today: "Vandaag",
+            clear: "Reset",
+            dateFormat: "dd-MM-yyyy",
+            firstDay: 1
+        };
+
+        const startDateInput = document.getElementById("startdate-picker");
+        const endDateInput = document.getElementById("enddate-picker");
+        const startDateValue = document.getElementById("startdate");
+        const endDateValue = document.getElementById("enddate");
+
+        // Configure the start picker with English labels, Monday-first weeks and the requested format.
+        const startDatePicker = new AirDatepicker(startDateInput, {
+            locale: dutchDatepickerLocale,
+            dateFormat: "dd-MM-yyyy",
+            firstDay: 1,
+            autoClose: true,
+            onSelect({ date }) {
+                startDateValue.value = date ? toIsoDate(date) : "";
+            }
+        });
+
+        // Configure the end picker with the same language, format and week layout.
+        const endDatePicker = new AirDatepicker(endDateInput, {
+            locale: dutchDatepickerLocale,
+            dateFormat: "dd-MM-yyyy",
+            firstDay: 1,
+            autoClose: true,
+            onSelect({ date }) {
+                endDateValue.value = date ? toIsoDate(date) : "";
+            }
+        });
+
+        // Validate typed dates and write their ISO values for Flask.
+        function syncTypedDate(input, hiddenInput) {
+            const date = parseTypedDate(input.value);
+
+            if (!date) {
+                hiddenInput.value = "";
+                input.setCustomValidity("Enter a valid date in dd-mm-yyyy format.");
+                return false;
+            }
+
+            input.setCustomValidity("");
+            hiddenInput.value = toIsoDate(date);
+            return true;
+        }
+
+        // Sync each value when the user finishes typing.
+        startDateInput.addEventListener("change", () => {
+            syncTypedDate(startDateInput, startDateValue);
+        });
+        endDateInput.addEventListener("change", () => {
+            syncTypedDate(endDateInput, endDateValue);
+        });
+
+        // Recheck on submit in case the change event hasn't fired yet.
+        document.getElementById("calendar-create-form").addEventListener("submit", (event) => {
+            const startIsValid = syncTypedDate(startDateInput, startDateValue);
+            const endIsValid = syncTypedDate(endDateInput, endDateValue);
+
+            if (!startIsValid || !endIsValid) {
+                event.preventDefault();
+                alert("Enter both dates in dd-mm-yyyy format.");
+            }
+        });
+    </script>
 {% endblock %}
