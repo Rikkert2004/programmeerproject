@@ -312,7 +312,7 @@ def update_activity(activity_id):
         }
     })
 
-@app.delete("/api/events/<string:activity_id>")
+@app.delete("/api/events/<int:activity_id>")
 def delete_activity(activity_id):
     """Deletes an activity from the database after verifying user permissions."""
 
@@ -328,7 +328,6 @@ def delete_activity(activity_id):
 
     if not activity:
         return jsonify({"error": "Activiteit niet gevonden"}), 404
-
 
     # Prevent deletion while the activity has linked promos.
     if Promo.query.filter_by(activity=activity.id).first():
@@ -1080,18 +1079,21 @@ def login():
 
         # Ensure username was submitted
         if not request.form.get("username"):
-            return render_template("apology.html", top=403, bottom=("must provide username"))
+            flash("Error: Geen data ontvangen voor invulveld 'Gebruikersnaam'.")
+            return render_template("login.html")
 
         # Ensure password was submitted
         elif not request.form.get("password"):
-            return render_template("apology.html", top=403, bottom=("must provide password"))
+            flash("Error: Geen data ontvangen voor invulveld 'Wachtwoord'.")
+            return render_template("login.html")
 
         # Query database for username
         user = User.query.filter_by(username=request.form.get("username")).all()
 
         # Ensure username exists and password is correct
         if len(user) != 1 or not check_password_hash(user[0].password, request.form.get("password")):
-            return render_template("apology.html", top=403, bottom=("invalid username and/or password"))
+            flash("Gebruikersnaam en/of wachtwoord incorrect.")
+            return render_template("login.html")
 
         # Remember which user has logged in
         session["user_id"] = user[0].id
@@ -1099,7 +1101,7 @@ def login():
         # Redirect user to home page
         return redirect("/")
 
-@app.route("/logout")
+@app.route("/uitloggen")
 def logout():
     """Clears the user session and redirects to the login page."""
 
@@ -1109,8 +1111,8 @@ def logout():
     # Redirect user to login form
     return redirect("/")
 
-@app.route("/register", methods=["GET", "POST"])
-def register():
+@app.route("/registreer", methods=["GET", "POST"])
+def registreer():
     """Handles user registration by verifying inputs and saving a new user to the database."""
 
     # Forget any user_id
@@ -1125,23 +1127,29 @@ def register():
 
         # Ensure username was submitted
         if not request.form.get("username"):
-            return render_template("apology.html", top=403, bottom="must provide username")
+            flash("Error: Geen data ontvangen voor invulveld 'Gebruikersnaam'.")
+            return render_template("register.html")
 
         # Ensure password was submitted
         elif not request.form.get("password"):
-            return render_template("apology.html", top=403, bottom="must provide password")
+            flash("Error: Geen data ontvangen voor invulveld 'Wachtwoord'.")
+            return render_template("register.html")
+
 
         # Ensure password confirmation was submitted
         elif not request.form.get("confirmation"):
-            return render_template("apology.html", top=403, bottom="must confirm password")
+            flash("Error: Geen data ontvangen voor invulveld 'Herhaal wachtwoord'.")
+            return render_template("register.html")
 
         # Ensure password and confirmation match
         elif request.form.get("password") != request.form.get("confirmation"):
-            return render_template("apology.html", top=403, bottom="password must match confirmation")
+            flash("Wachtwoord herhaling kwam niet overeen met wachtwoord.")
+            return render_template("register.html")
 
         # Query database for username
         if User.query.filter_by(username=request.form.get("username")).first() is not None:
-            return render_template("apology.html", top=403, bottom="username must be unique")
+            flash("Gebruikersnaam is al bezet.")
+            return render_template("register.html")
 
         else:
             # save password hash and username into database
@@ -1331,69 +1339,69 @@ def promo_export():
     if not active_calendar_id:
         return render_template("promo_export.html")
 
-    else:
-        # Load the user's organisers and activities in display order.
-        organisers = (
-            Organiser.query
-            .filter_by(user_id=user_id)
-            .order_by(Organiser.name)
-            .all()
-        )
+    # Load the user's organisers and activities in display order.
+    organisers = (
+        Organiser.query
+        .filter_by(user_id=user_id)
+        .order_by(Organiser.name)
+        .all()
+    )
 
-        activities = (
-            Activity.query
-            .filter_by(user_id=user_id)
-            .order_by(Activity.startdate, Activity.title)
-            .all()
-        )
+    # Only load activities from the active calendar.
+    activities = (
+        Activity.query
+        .filter_by(user_id=user_id, calendar=active_calendar_id)
+        .order_by(Activity.startdate, Activity.title)
+        .all()
+    )
 
-        activity_ids = [activity.id for activity in activities]
-        promos_by_activity = defaultdict(list)
+    activity_ids = [activity.id for activity in activities]
+    promos_by_activity = defaultdict(list)
 
-        # Load promos separately so activities without promos are still included.
-        if activity_ids:
-            promo_rows = (
-                db.session.query(Promo, Type)
-                .join(Type, Type.id == Promo.type)
-                .filter(
-                    Promo.user_id == user_id,
-                    Promo.activity.in_(activity_ids),
-                    Type.user_id == user_id,
-                )
-                .order_by(Promo.date, Promo.id)
-                .all()
+    # Load promos separately so activities without promos are still included.
+    if activity_ids:
+        promo_rows = (
+            db.session.query(Promo, Type)
+            .join(Type, Type.id == Promo.type)
+            .filter(
+                Promo.user_id == user_id,
+                Promo.activity.in_(activity_ids),
+                Type.user_id == user_id,
             )
+            .order_by(Promo.date, Promo.id)
+            .all()
+        )
 
-            # Group each promo's display fields under its activity ID.
-            for promo, promo_type in promo_rows:
-                #TODO: calculate and display a deadline date instead of displaying post-date
-                #deadline = promo.date.fromisoformat() - timedelta(days=2)
+        # Group each promo's display fields under its activity ID.
+        for promo, promo_type in promo_rows:
+            #TODO: calculate and display a deadline date instead of displaying post-date
+            #deadline = promo.date.fromisoformat() - timedelta(days=2)
 
-                promos_by_activity[promo.activity].append({
-                    "date": promo.date,
-                    "title": promo_type.title,
-                    "filetype": promo_type.filetype,
-                    "dimensions": promo_type.dimensions,
-                    "word_limit": promo_type.word_limit
-                })
-
-        # Group activities and their promos by organiser for the template.
-        activities_by_organiser = defaultdict(list)
-        for activity in activities:
-            activities_by_organiser[activity.organiser].append({
-                "activity": activity,
-                "promos": promos_by_activity[activity.id],
+            promos_by_activity[promo.activity].append({
+                "date": promo.date,
+                "title": promo_type.title,
+                "filetype": promo_type.filetype,
+                "dimensions": promo_type.dimensions,
+                "word_limit": promo_type.word_limit
             })
 
-        organiser_groups = [
-            {
-                "organiser": organiser,
-                "activities": activities_by_organiser[organiser.id],
-            }
-            for organiser in organisers
-        ]
+    # Group activities and their promos by organiser for the template.
+    activities_by_organiser = defaultdict(list)
+    for activity in activities:
+        activities_by_organiser[activity.organiser].append({
+            "activity": activity,
+            "promos": promos_by_activity[activity.id],
+        })
 
-        return render_template("promo_export.html", organiser_groups=organiser_groups, active_calendar_id=active_calendar_id)
+    organiser_groups = [
+        {
+            "organiser": organiser,
+            "activities": activities_by_organiser[organiser.id],
+        }
+        for organiser in organisers
+    ]
+
+    return render_template("promo_export.html", organiser_groups=organiser_groups, active_calendar_id=active_calendar_id)
 
 @app.route("/google/kalender_selecteren", methods=["GET", "POST"])
 @login_required

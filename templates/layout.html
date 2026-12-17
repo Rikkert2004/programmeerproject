@@ -58,7 +58,7 @@
 
                         </ul>
                         <ul class="navbar-nav ms-auto mt-2 text-nowrap">
-                            {% if request.endpoint == "index" %}
+                            {% if request.endpoint == "index" %} {% if active_calendar_id %}
                             <li class="nav-item d-flex align-items-center mx-2">
                                 <form id="generate-promos-form" action="{{ url_for('generate_promos') }}" method="post">
                                     <button class="btn btn-sm btn-primary" type="submit">
@@ -82,18 +82,19 @@
                             </li>
 
                             <!-- TODO: implement feature <li class="nav-item"><a class="nav-link" href="/">Select activities with no promo</a></li> -->
-                            {% endif %}
+                            {% endif %} {% endif %}
+
                             <li class="nav-item d-flex align-items-center mx-2">
                                 <input class="form-check-input me-2" type="checkbox" role="switch" id="promo-mode-toggle">
                                 <label class="form-check-label" for="promo-mode-toggle">Promo-modus</label>
                             </li>
-                            <li class="nav-item"><a class="nav-link" href="/logout">Log Uit</a></li>
+                            <li class="nav-item"><a class="nav-link" href="/uitloggen">Log Uit</a></li>
                         </ul>
 
                     <!-- For logged-out users -->
                     {% else %}
                         <ul class="navbar-nav ms-auto mt-2">
-                            <li class="nav-item"><a class="nav-link" href="/register">Registreer</a></li>
+                            <li class="nav-item"><a class="nav-link" href="/registreer">Registreer</a></li>
                             <li class="nav-item"><a class="nav-link" href="/login">Log In</a></li>
                         </ul>
                     {% endif %}
