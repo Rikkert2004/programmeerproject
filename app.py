@@ -724,7 +724,7 @@ def remove_scheduled():
         flash("Error: Geen gepland promomoment ontvangen")
 
     # Find and delete the requested scheduled promo.
-    del_scheduled = Schedule.query.filter_by(id=scheduled_id).first()
+    del_scheduled = Schedule.query.filter_by(id=int(scheduled_id)).first()
 
     db.session.delete(del_scheduled)
     db.session.commit()
