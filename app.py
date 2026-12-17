@@ -1161,6 +1161,7 @@ def registreer():
         return redirect("/")
 
 @app.route("/organisatoren", methods=["GET", "POST"])
+@login_required
 def organisers():
     """Menu page for creating and managing custom organisers of activities and promotion."""
 
@@ -1184,6 +1185,7 @@ def organisers():
     return render_template("organisers.html", org_list=users_orgs)
 
 @app.route("/promotypes", methods=["GET", "POST"])
+@login_required
 def promotypes():
     """Menu page for creating and managing custom types for promotion moments."""
 
@@ -1249,6 +1251,7 @@ def promotypes():
     return render_template("promotypes.html", colors=colors, type_list=users_promotypes)
 
 @app.route("/kalenders", methods=["GET", "POST"])
+@login_required
 def calendars():
     """Menu page for creating and managing custom kalendars for activities and promotion."""
 
@@ -1288,6 +1291,7 @@ def calendars():
     return render_template("calendar_menu.html", calendar_list=users_calendars, active_calendar_id=session.get("active_calendar_id"))
 
 @app.route("/promoschema", methods=["GET", "POST"])
+@login_required
 def schedule():
     """Menu page for creating and editing a standard promo-schedule for activities."""
 
@@ -1326,6 +1330,7 @@ def schedule():
     return render_template("schedule.html", schedule=users_schedule, promotypes=users_promotypes)
 
 @app.get("/promo_export")
+@login_required
 def promo_export():
     """Display this user's activities and promos grouped by organiser."""
 
