@@ -627,6 +627,9 @@ def generate_promos():
     if active_calendar_id is None:
         return jsonify({"error": "Geen kalender geselecteerd"}), 401
 
+    # query active calendar to save startdate
+    calendar_startdate = Calendar.query.filter_by(id=active_calendar_id).first().startdate
+
     # query selected activities from database
     activities = Activity.query.filter(and_(
         Activity.id.in_(event_ids),
@@ -658,19 +661,24 @@ def generate_promos():
 
             promo_date = calc_scheduled_promodate(activity.startdate, scheduled, promotype)
 
-            #if no weekday is allowed, don't commit database entries, return.
-            if promo_date is None:
-                flash("Error: No weekdays allowed, promo can not be planned.")
-                return redirect(url_for("index"))
+            #check if promo is before start of calender
+            if promo_date < calendar_startdate:
+                flash("Promo voor één of meer activiteiten valt voor het begin van de kalender, die zijn niet opgeslagen.")
 
-            # add to database
-            new_promo = Promo(
-                user_id=user_id,
-                activity=activity.id,
-                type=promotype.id,
-                date=promo_date)
+            else:
+                #if no weekday is allowed, don't commit database entries, return.
+                if promo_date is None:
+                    flash("Error: No weekdays allowed, promo can not be planned.")
+                    return redirect(url_for("index"))
 
-            db.session.add(new_promo)
+                # add to database
+                new_promo = Promo(
+                    user_id=user_id,
+                    activity=activity.id,
+                    type=promotype.id,
+                    date=promo_date)
+
+                db.session.add(new_promo)
 
     # Commit to databse after full process, no changes in case of error halfway.
     db.session.commit()
