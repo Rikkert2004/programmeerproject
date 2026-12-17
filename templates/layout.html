@@ -14,7 +14,12 @@
         <!-- custom stylesheet -->
         <link href="/static/styles.css" rel="stylesheet">
 
+        <!-- template title, lenghened by specific page -->
         <title>Promoplan: {% block title %}{% endblock %}</title>
+
+        <!-- webapp icon for browser -->
+        <link rel="icon" type="image/svg+xml"
+              href="{{ url_for('static', filename='favicon.svg') }}">
 
     </head>
 

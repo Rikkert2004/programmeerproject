@@ -5,13 +5,12 @@
 {% endblock %}
 
 {% block main %}
-
+    <!-- import FullCalendar stylesheets -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/skeleton.css">
-
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/theme.css">
-
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.3/themes/monarch/palettes/blue.css">
 
+    <!-- display any active calendar -->
     {% if active_calendar_id %}
     <div id="calendar"
          data-events-url="{{ url_for('events_api') }}"
@@ -20,6 +19,8 @@
          data-end="{{ end }}"
          data-weeks="{{ week_count }}">
     </div>
+
+    <!-- display message if no active calendar is found -->
     {% else %}
     <p class="mt-5">Je hebt geen actieve kalender, ga naar 'Kalenders'.</p>
     {% endif %}
