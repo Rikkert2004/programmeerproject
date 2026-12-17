@@ -395,7 +395,7 @@ def remove_promotype():
     if not (promotype_id := request.form.get("promotype_id")):
         flash("Error: Geen promotype ontvangen")
 
-    del_promotype = Type.query.filter_by(id=promotype_id).first()
+    del_promotype = Type.query.filter_by(id=int(promotype_id)).first()
 
     # Roll back if a database constraint prevents deleting the promo type.
     try:
@@ -611,6 +611,8 @@ def generate_promos():
     user_id = session.get("user_id")
     active_calendar_id = session.get("active_calendar_id")
 
+    out_of_bounds: bool = False
+
     raw_event_ids = request.form.getlist("event_ids")
 
     # Form values are strings, so convert IDs before querying integer columns.
@@ -663,7 +665,7 @@ def generate_promos():
 
             #check if promo is before start of calender
             if promo_date < calendar_startdate:
-                flash("Promo voor één of meer activiteiten valt voor het begin van de kalender, die zijn niet opgeslagen.")
+                out_of_bounds = True
 
             else:
                 #if no weekday is allowed, don't commit database entries, return.
@@ -679,6 +681,10 @@ def generate_promos():
                     date=promo_date)
 
                 db.session.add(new_promo)
+
+    # if one or more promos were calculated out of calendar bounds, notify user.
+    if out_of_bounds:
+        flash("Promo voor één of meer activiteiten valt voor het begin van de kalender, die zijn niet opgeslagen.")
 
     # Commit to databse after full process, no changes in case of error halfway.
     db.session.commit()
@@ -703,7 +709,7 @@ def remove_organiser():
     if not (organiser_id := request.form.get("organiser_id")):
         flash("Error: Geen organisator ontvangen")
 
-    del_organiser = Organiser.query.filter_by(id=organiser_id).first()
+    del_organiser = Organiser.query.filter_by(id=int(organiser_id)).first()
 
     # Roll back when linked activities prevent deleting the organiser.
     try:
@@ -762,7 +768,7 @@ def set_active_calendar(calendar_id):
 
     # check that calendar is owned by user
     calendar = Calendar.query.filter_by(
-        id=calendar_id,
+        id=int(calendar_id),
         user_id=session["user_id"]
     ).first_or_404()
 
