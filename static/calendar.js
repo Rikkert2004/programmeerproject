@@ -6,6 +6,7 @@
 const ActivityForm = document.getElementById('activity-form');
 const titleInput = document.getElementById('activity-title');
 const organiserInput = document.getElementById('activity-organiser');
+const activitySubmitButton = document.getElementById('activity-submit');
 const deleteBtn = document.getElementById('delete-btn');
 const popupOverlay = document.getElementById('activity-popup-overlay');
 
@@ -35,6 +36,9 @@ function openActivityPopup(start, end, eventId = null, title = '', organiserId =
   ActivityForm.dataset.start = start;
   ActivityForm.dataset.end = end || '';
   ActivityForm.dataset.eventId = eventId || '';
+  activitySubmitButton.textContent = eventId
+    ? 'Opslaan'
+    : 'Activiteit toevoegen';
   titleInput.value = title;
   organiserInput.value = organiserId || '';
 
@@ -636,6 +640,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const method = isEditing ? 'PUT' : 'POST';
 
     // Send the activity data to the matching create or update endpoint.
+    // Also update dropdown options in promopopup.
     fetch(url, {
       method: method,
       headers: { 'Content-Type': 'application/json' },
@@ -650,6 +655,16 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         const data = await res.json();
         if (res.ok) {
+          const activityId = isEditing ? eventId : data.id;
+          let option = Array.from(promoActivityInput.options)
+            .find(item => item.value === String(activityId));
+
+          if (!option) {
+            option = document.createElement("option");
+            option.value = String(activityId);
+            promoActivityInput.appendChild(option);
+          }
+          option.textContent = title;
           closePopups();
           window.calendar.refetchEvents();
         } else {
