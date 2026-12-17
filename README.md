@@ -2,6 +2,8 @@
 
 Promoplan is a Flask web app for managing activities and planning their promotional moments. It provides a user friendly calendar interface and can export activities to Google Calendar as well as export promo-schedules as text messages.
 
+Screencast: For a demo-video, visit this link: https://app.screencastify.com/watch/aa1A4PNqTLZ0X2WirCId
+
 ## Features
 
 - Create and manage calendars, organisers and promo-types.
