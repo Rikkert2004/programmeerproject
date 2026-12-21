@@ -56,7 +56,11 @@ app.config["SESSION_TYPE"] = "filesystem"
 app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
 app.config["GOOGLE_TOKEN_ENCRYPTION_KEY"] = GOOGLE_TOKEN_ENCRYPTION_KEY
 
+#Database setup
 db.init_app(app)
+with app.app_context():
+    db.create_all()
+
 Session(app)
 
 #################################################################################
