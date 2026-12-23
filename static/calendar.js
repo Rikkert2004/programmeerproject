@@ -389,6 +389,8 @@ document.addEventListener("DOMContentLoaded", () => {
       height: "auto", // let calendar scale when day cells get longer
       borderless: true, // remove border for custom css border
       dayHeaderDividerClass: "calendar-day-divider", // add class for calendar header
+      dayCellTopClass: "day-number-label", //create class for day cell label styling
+      aspectRatio: 3.5, // decrease default cell height by increasing ratio
 
       // Connect calendar interactions to their handlers.
       dateClick: onDateClick,

@@ -12,6 +12,11 @@
     border-bottom-left-radius:1rem;
 }
 
+/* decrease space around daycell label (i.e. the date number) */
+.day-number-label > * {
+    margin:2px !important; /* Tune to roughly twice your event-chip height. */
+}
+
 /* Increase space and add border to calendar header */
 .calendar-day-divider {
     border-color:lightgray;
@@ -20,7 +25,6 @@
     border-bottom-width: 1px;
     padding-bottom:5px;
 }
-
 
 /* Hide calendar viewport until scroll restoration is done. */
 #calendar-viewport.calendar-loading {
