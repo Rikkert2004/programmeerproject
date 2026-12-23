@@ -35,6 +35,7 @@
                     <!-- For logged-in users -->
                     {% if session["user_id"] %}
                         <ul class="navbar-nav me-auto mt-2 text-nowrap">
+                            <!-- settings dropdown -->
                             <li class="nav-item dropdown">
                                     <button class="nav-link dropdown-toggle border-0 bg-transparent"
                                             id="settingsDropdown"
@@ -53,8 +54,35 @@
                                         <li class="nav-item"><a class="nav-link" href="/google/kalender_selecteren">Kies Google-Calendar</a></li>
                                     </ul>
                             </li>
+                            <!-- export dropdown -->
+                            <li class="nav-item dropdown">
+                                    <button class="nav-link dropdown-toggle border-0 bg-transparent"
+                                            id="exportDropdown"
+                                            type="button"
+                                            data-bs-toggle="dropdown"
+                                            aria-expanded="false">
+                                        Export
+                                    </button>
 
-                            <li class="nav-item"><a class="nav-link" href="/promo_export">Promoschema's</a></li>
+                                    <ul class="dropdown-menu px-2 py-1" aria-labelledby="exportDropdown">
+                                        <li class="nav-item"><a class="nav-link" href="/promo_export">Promoschema's</a></li>
+                                        <li class="nav-item d-flex align-items-center mx-1 mb-2">
+                                            <form id="google-calendar-export"
+                                                  action="{{ url_for('google_calendar_export') }}"
+                                                  method="post">
+
+                                                <input type="hidden"
+                                                       name="csrf_token"
+                                                       value="{{ session.get('google_export_csrf', '') }}">
+
+                                                <button class="btn btn-sm btn-secondary" type="submit">
+                                                    Google Calendar export
+                                                </button>
+                                            </form>
+                                        </li>
+
+                                    </ul>
+                            </li>
 
                         </ul>
                         <ul class="navbar-nav ms-auto mt-2 text-nowrap">
@@ -63,20 +91,6 @@
                                 <form id="generate-promos-form" action="{{ url_for('generate_promos') }}" method="post">
                                     <button class="btn btn-sm btn-primary" type="submit">
                                         Promo genereren
-                                    </button>
-                                </form>
-                            </li>
-                            <li class="nav-item d-flex align-items-center mx-2">
-                                <form id="google-calendar-export"
-                                      action="{{ url_for('google_calendar_export') }}"
-                                      method="post">
-
-                                    <input type="hidden"
-                                           name="csrf_token"
-                                           value="{{ session.get('google_export_csrf', '') }}">
-
-                                    <button class="btn btn-sm btn-primary" type="submit">
-                                        Google Calendar export
                                     </button>
                                 </form>
                             </li>
