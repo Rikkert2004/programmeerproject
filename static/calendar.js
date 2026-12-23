@@ -20,7 +20,9 @@ const promoSubmitButton = document.getElementById('promo-submit');
 const promoDeleteButton = document.getElementById('promo-delete');
 
 // Read the calendar's date range and layout settings from its data attributes.
+const viewport = document.getElementById('calendar-viewport');
 const calendarEl = document.getElementById("calendar");
+const storageKey = 'calendar-scrollTop';
 const start = calendarEl.dataset.start;
 const end = calendarEl.dataset.end;
 const weeks = Number(calendarEl.dataset.weeks);
@@ -320,38 +322,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /** Finds the calendar scroller, restores its saved position and records changes. */
   function rememberCalendarScroll() {
-    const calendarDiv = document.getElementById("calendar");
+      const calendarDiv = document.getElementById("calendar");
+      const viewport = document.getElementById("calendar-viewport");
 
-    // Find the first element with a vertical scrollbar.
-    const scroller = [calendarDiv, ...calendarDiv.querySelectorAll("*")]
-      .find(element => {
-        const overflow = getComputedStyle(element).overflowY;
-        return ["auto", "scroll"].includes(overflow)
-          && element.scrollHeight > element.clientHeight;
-      });
+      // Only restore once; loading() can run again after later event reloads.
+      if (!viewport || calendarScrollInitialized) return;
 
-    // Show the calendar even if no scrollable element can be found.
-    if (!scroller) {
-      console.log("Calendar scrollbar not found");
+      // Set the saved position while the viewport is still hidden.
+      const savedPosition = localStorage.getItem("calendarScrollTop");
+      viewport.scrollTop = savedPosition ? Number(savedPosition) : 0;
+
+      // Keep saving the wrapper's scroll position as the user scrolls.
+      viewport.addEventListener("scroll", () => {
+          localStorage.setItem("calendarScrollTop", String(viewport.scrollTop));
+      }, { passive: true });
+
+      calendarScrollInitialized = true;
+
+      // Reveal only after scrollTop has been restored.
       calendarDiv.style.visibility = "visible";
-      return;
-    }
-
-    calendarScrollInitialized = true;
-
-    // Restore the previous scroll position saved in localStorage.
-    const savedPosition = localStorage.getItem("calendarScrollTop");
-    if (savedPosition !== null) {
-      scroller.scrollTop = Number(savedPosition);
-    }
-
-    // Reveal the calendar after restoring the previous position.
-    calendarDiv.style.visibility = "visible";
-
-    // Save the new position whenever the scroller moves.
-    scroller.addEventListener("scroll", () => {
-      localStorage.setItem("calendarScrollTop", scroller.scrollTop);
-    });
+      viewport.classList.remove("calendar-loading");
   }
 
   /////////////////////////////////////////////
@@ -394,7 +384,11 @@ document.addEventListener("DOMContentLoaded", () => {
       selectable: true, // enable selecting multiple days
       selectMirror: true, // show a ghost element while selecting
       editable: true, // allow dragging and resizing events
-      dayMaxEvents: true, // allow "more" link when multiple events
+      dayMaxEvents: false, // allow custom limit  before "more" link for multiple events
+      dayMaxEventRows: 8, // set custom limit to 8
+      height: "auto", // let calendar scale when day cells get longer
+      borderless: true, // remove border for custom css border
+      dayHeaderDividerClass: "calendar-day-divider", // add class for calendar header
 
       // Connect calendar interactions to their handlers.
       dateClick: onDateClick,

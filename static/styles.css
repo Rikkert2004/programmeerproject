@@ -1,7 +1,30 @@
-/* determine size of calendar, subtract header-menu thickness */
-#calendar {
+/* Determine size of calendar, subtract header-menu thickness.
+* Add border and rounding */
+.calendar-viewport {
     height:calc(95vh - 66px);
     width:95vw;
+    overflow-y: auto;
+
+    border-width:1px;
+    border-color:lightgray;
+    border-style:solid;
+    border-top-left-radius:1rem;
+    border-bottom-left-radius:1rem;
+}
+
+/* Increase space and add border to calendar header */
+.calendar-day-divider {
+    border-color:lightgray;
+    border-style:solid;
+    border-width:0px;
+    border-bottom-width: 1px;
+    padding-bottom:5px;
+}
+
+
+/* Hide calendar viewport until scroll restoration is done. */
+#calendar-viewport.calendar-loading {
+    visibility: hidden;
 }
 
 /* emphasize month label in calendar */

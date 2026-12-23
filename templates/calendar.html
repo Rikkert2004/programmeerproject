@@ -12,12 +12,13 @@
 
     <!-- display any active calendar -->
     {% if active_calendar_id %}
-    <div id="calendar"
-         data-events-url="{{ url_for('events_api') }}"
-         style="visibility: hidden;"
-         data-start="{{ start }}"
-         data-end="{{ end }}"
-         data-weeks="{{ week_count }}">
+    <div id="calendar-viewport" class="calendar-viewport calendar-loading">
+        <div id="calendar"
+             data-events-url="{{ url_for('events_api') }}"
+             data-start="{{ start }}"
+             data-end="{{ end }}"
+             data-weeks="{{ week_count }}">
+        </div>
     </div>
 
     <!-- display message if no active calendar is found -->
