@@ -701,9 +701,9 @@ def generate_promos():
 
     # if one or more promos were calculated out of calendar bounds, notify user.
     if out_of_bounds:
-        toast("Één of meer promomomenten vielen voor het begin van de kalender en zijn niet opgeslagen.")
+        toast("Sommige promo viel voor het begin van de kalender en is niet opgeslagen.")
     else:
-        toast("Succesvol gegenereerd")
+        toast("Succesvol gegenereerd.")
 
     if session["promo_mode"] == False:
         toast("Let op: Promo-modus staat uit!")

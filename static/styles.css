@@ -113,9 +113,10 @@ body {
     display: flex;
     flex-direction: column;
     gap: 0px;
-    width: 50vw;
+    width: auto;
+    padding: 5px;
     max-width: 50vw;
-    pointer-events: none;
+    pointer-events: auto;
 }
 
 /* Content-sized blue popup with a quick drop-and-grow entrance. */

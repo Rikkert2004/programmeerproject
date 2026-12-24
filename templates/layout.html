@@ -138,20 +138,61 @@
             </div>
 
             <script>
-                // Automatically dismiss each toast, or dismiss it when its X is clicked.
-                document.querySelectorAll(".app-toast").forEach((toast) => {
-                    let dismissTimer;
+            const container = document.querySelector(".toast-container");
 
-                    const dismiss = () => {
-                        window.clearTimeout(dismissTimer);
-                        toast.classList.add("app-toast-leaving");
-                        window.setTimeout(() => toast.remove(), 180);
-                    };
+            if (container) {
+                // Track pointer movement within the toast container's descendants.
+                let pointerInside = container.querySelector(".app-toast:hover") !== null;
 
-                    dismissTimer = window.setTimeout(dismiss, 5000);
-                    toast.querySelector(".app-toast-close")
-                        .addEventListener("click", dismiss, { once: true });
+                const dismissToast = (toast) => {
+                    if (toast.classList.contains("app-toast-leaving")) return;
+
+                    toast.classList.add("app-toast-leaving");
+
+                    // Match the 0.3s toast-disappear animation.
+                    window.setTimeout(() => {
+                        toast.remove();
+
+                        // Remove the container when it has no messages left.
+                        if (!container.querySelector(".app-toast")) {
+                            container.remove();
+                        }
+                    }, 300);
+                };
+
+                container.addEventListener("pointerover", () => {
+                    pointerInside = true;
                 });
+
+                container.addEventListener("pointerout", (event) => {
+                    // Ignore movement between elements inside the same toast container.
+                    if (!container.contains(event.relatedTarget)) {
+                        pointerInside = false;
+
+                        // Dismiss messages whose 5-second timer expired while hovered.
+                        container
+                            .querySelectorAll('.app-toast[data-dismiss-pending="true"]')
+                            .forEach(dismissToast);
+                    }
+                });
+
+                container.querySelectorAll(".app-toast").forEach((toast) => {
+                    const timer = window.setTimeout(() => {
+                        if (pointerInside) {
+                            toast.dataset.dismissPending = "true";
+                        } else {
+                            dismissToast(toast);
+                        }
+                    }, 5000);
+
+                    // Manual close still works immediately.
+                    toast.querySelector(".app-toast-close")
+                        ?.addEventListener("click", () => {
+                            window.clearTimeout(timer);
+                            dismissToast(toast);
+                        });
+                });
+            }
             </script>
         {% endif %}
 
