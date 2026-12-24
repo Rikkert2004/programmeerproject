@@ -911,7 +911,7 @@ def google_callback():
         flash("Kon google koppeling niet opslaan.")
         return redirect(url_for("calendars"))
 
-    flash("Google account succesvol gekoppeld voor export.")
+    toast("Google account succesvol gekoppeld.")
     return redirect(url_for("google_calendar_selection"))
 
 @app.post("/google/export")
@@ -1068,7 +1068,7 @@ def google_calendar_export():
         )
         return redirect(url_for("index"))
 
-    flash(f"Google Calendar export voltooid: {created} aangemaakt, {updated} bijgewerkt.")
+    toast(f"Export successvol: {created} aangemaakt, {updated} bijgewerkt.")
     return redirect(url_for("index"))
 
 #################################################################################
