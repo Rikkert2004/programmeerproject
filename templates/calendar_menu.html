@@ -76,9 +76,9 @@
                     <td class="text-start text-nowrap table-padding">{{ calendar.startdate }}</td>
                     <td class="text-start text-nowrap table-padding">{{ calendar.enddate }}</td>
 
-                    <td class="text-end">
-                        <form action="{{ url_for('remove_calendar') }}" method="POST">
-                          <button class="btn btn-danger x-button" name="calendar_id" value={{ calendar.id }} type="submit">x</button>
+                    <td class="align-middle">
+                        <form action="{{ url_for('remove_calendar') }}" method="POST" class="d-flex justify-content-end">
+                          <button class="btn btn-danger x-button" name="calendar_id" value={{ calendar.id }} type="submit">×</button>
                         </form>
                     </td>
                 </tr>

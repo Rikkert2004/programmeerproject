@@ -29,9 +29,9 @@
                 {% for org in org_list %}
                 <tr>
                     <td class="text-start">{{ org.name }}</td>
-                    <td class="text-end">
-                        <form action="{{ url_for('remove_organiser') }}" method="POST">
-                          <button class="btn btn-danger x-button" name="organiser_id" value={{ org.id }} type="submit">x</button>
+                    <td class="align-middle">
+                        <form action="{{ url_for('remove_organiser') }}" method="POST" class="d-flex justify-content-end">
+                          <button class="btn btn-danger x-button" name="organiser_id" value={{ org.id }} type="submit">×</button>
                         </form>
                     </td>
                 </tr>

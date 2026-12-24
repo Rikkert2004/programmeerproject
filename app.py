@@ -168,6 +168,19 @@ def calc_scheduled_promodate(activity_date: str, scheduled: Schedule, promotype:
 
     return promo_date.isoformat()
 
+def toast(message: str) -> None:
+    """Queue a non-blocking message for the next rendered page."""
+    messages = session.get("_toast_messages", [])
+    messages.append(str(message))
+
+    # Reassign so Flask-Session detects that the session changed.
+    session["_toast_messages"] = messages
+
+@app.context_processor
+def inject_toast_messages():
+    """Pass queued messages to the template once, then clear them."""
+    return {"toast_messages": session.pop("_toast_messages", [])}
+
 #################################################################################
 # API routes
 #################################################################################
@@ -692,6 +705,7 @@ def generate_promos():
 
     # Commit to databse after full process, no changes in case of error halfway.
     db.session.commit()
+    toast("Succesvol gegenereerd")
     return redirect(url_for("index"))
 
 @app.get("/api/organiser")

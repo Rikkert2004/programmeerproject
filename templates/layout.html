@@ -116,14 +116,46 @@
             </div>
         </nav>
 
-
-
+        <!-- flash messages -->
         {% if get_flashed_messages() %}
             <script>
               alert({{ get_flashed_messages() | tojson }});
             </script>
         {% endif %}
 
+        <!-- toast messages -->
+        {% if toast_messages %}
+            <div class="toast-container" aria-live="polite">
+                {% for message in toast_messages %}
+                    <div class="app-toast" role="status">
+                        <span>{{ message }}</span>
+                        <button type="button"
+                                class="x-button app-toast-close"
+                                aria-label="Close notification">×
+                        </button>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <script>
+                // Automatically dismiss each toast, or dismiss it when its X is clicked.
+                document.querySelectorAll(".app-toast").forEach((toast) => {
+                    let dismissTimer;
+
+                    const dismiss = () => {
+                        window.clearTimeout(dismissTimer);
+                        toast.classList.add("app-toast-leaving");
+                        window.setTimeout(() => toast.remove(), 180);
+                    };
+
+                    dismissTimer = window.setTimeout(dismiss, 5000);
+                    toast.querySelector(".app-toast-close")
+                        .addEventListener("click", dismiss, { once: true });
+                });
+            </script>
+        {% endif %}
+
+        <!-- main block -->
         <main class="p-0 mt-3 text-center d-flex flex-column align-items-center" style="width:100vw;max-width:100vw;">
             {% block main %}{% endblock %}
         </main>

@@ -126,9 +126,9 @@
                         {% if type.sat %} ZA&nbsp; {% else %} <s>ZA</s>&nbsp; {% endif %}
                         {% if type.sun %} ZO&nbsp; {% else %} <s>ZO</s>&nbsp; {% endif %}
                     </td>
-                    <td class="text-end">
-                        <form action="{{ url_for('remove_promotype') }}" method="POST">
-                          <button class="btn btn-danger x-button" name="promotype_id" value={{ type.id }} type="submit">x</button>
+                    <td class="align-middle">
+                        <form action="{{ url_for('remove_promotype') }}" method="POST" class="d-flex justify-content-end">
+                          <button class="btn btn-danger x-button" name="promotype_id" value={{ type.id }} type="submit">×</button>
                         </form>
                     </td>
                 </tr>

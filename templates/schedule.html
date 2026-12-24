@@ -45,9 +45,9 @@
                     </td>
                     <td class="text-start text-nowrap px-0 table-padding">({{ type.shortcode }})</td>
                     <td class="text-start table-padding">{{ promo.days_ahead }}</td>
-                    <td class="text-end">
-                        <form action="{{ url_for('remove_scheduled') }}" method="POST">
-                          <button class="btn btn-danger x-button" name="scheduled_id" value={{ promo.id }} type="submit">x</button>
+                    <td class="align-middle">
+                        <form action="{{ url_for('remove_scheduled') }}" method="POST" class="d-flex justify-content-end">
+                          <button class="btn btn-danger x-button" name="scheduled_id" value={{ promo.id }} type="submit">×</button>
                         </form>
                     </td>
 
