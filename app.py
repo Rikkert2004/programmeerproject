@@ -706,10 +706,11 @@ def generate_promos():
     # Commit to databse after full process, no changes in case of error halfway.
     db.session.commit()
 
-    if session["promo_mode"] == False:
-        toast("Promo-modus staat uit!")
-
     toast("Succesvol gegenereerd")
+
+    if session["promo_mode"] == False:
+        toast("Let op: Promo-modus staat uit!")
+
     return redirect(url_for("index"))
 
 @app.post("/api/preferences/promo-mode")

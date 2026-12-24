@@ -132,6 +132,7 @@ body {
     overflow-wrap: anywhere;
     pointer-events: auto;
     animation: toast-appear 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    margin-bottom: 0.5rem !important;
 }
 
 @keyframes toast-appear {
