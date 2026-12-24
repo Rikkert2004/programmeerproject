@@ -705,8 +705,28 @@ def generate_promos():
 
     # Commit to databse after full process, no changes in case of error halfway.
     db.session.commit()
+
+    if session["promo_mode"] == False:
+        toast("Promo-modus staat uit!")
+
     toast("Succesvol gegenereerd")
     return redirect(url_for("index"))
+
+@app.post("/api/preferences/promo-mode")
+def save_promo_mode():
+    """ synchronizes toggle state of promomode to python from javascript """
+
+    if session.get("user_id") is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.get_json(silent=True) or {}
+    enabled = data.get("enabled")
+
+    if not isinstance(enabled, bool):
+        return jsonify({"error": "Invalid value"}), 400
+
+    session["promo_mode"] = enabled
+    return jsonify({"ok": True})
 
 @app.get("/api/organiser")
 def organiser_api():

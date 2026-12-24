@@ -162,24 +162,48 @@
 
         <!-- Global promo mode toggle state management -->
         <script>
-          document.addEventListener('DOMContentLoaded', () => {
-            const toggle = document.getElementById('promo-mode-toggle');
-            if (toggle) {
-              // Restore saved state from localStorage
-              toggle.checked = localStorage.getItem('promoMode') === 'true';
-              // Save state to localStorage whenever it changes
-              toggle.addEventListener('change', (e) => {
-                localStorage.setItem('promoMode', e.target.checked);
-              });
+        document.addEventListener("DOMContentLoaded", () => {
+            const toggle = document.getElementById("promo-mode-toggle");
+            if (!toggle) return;
 
-              // Listen for promo mode changes from other open tabs (instant sync)
-              window.addEventListener('storage', (e) => {
-                if (e.key === 'promoMode') {
-                  toggle.checked = e.newValue === 'true';
+            // Flask route added in app.py.
+            const promoModeUrl = {{ url_for('save_promo_mode') | tojson }};
+
+            const syncToServer = async (enabled) => {
+                try {
+                    const response = await fetch(promoModeUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ enabled })
+                    });
+
+                    if (!response.ok) {
+                        console.error("Could not save promo mode.");
+                    }
+                } catch (error) {
+                    console.error("Could not sync promo mode:", error);
                 }
-              });
-            }
-          });
+            };
+
+            // Restore the browser's saved state, then tell Flask.
+            toggle.checked = localStorage.getItem("promoMode") === "true";
+            syncToServer(toggle.checked);
+
+            // Save and sync when the user changes the toggle.
+            toggle.addEventListener("change", (event) => {
+                const enabled = event.target.checked;
+                localStorage.setItem("promoMode", String(enabled));
+                syncToServer(enabled);
+            });
+
+            // Keep other open tabs in sync too.
+            window.addEventListener("storage", (event) => {
+                if (event.key === "promoMode") {
+                    toggle.checked = event.newValue === "true";
+                    syncToServer(toggle.checked);
+                }
+            });
+        });
         </script>
 
         {% block scripts %}{% endblock %}
