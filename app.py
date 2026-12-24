@@ -1537,7 +1537,7 @@ def google_calendar_selection():
             flash("Kon de geselecteerde Google Calendar niet opslaan.")
             return redirect(url_for("google_calendar_selection"))
 
-        flash("Google Calendar succesvol geselecteerd voor export.")
+        toast("Google Calendar succesvol geselecteerd.")
         return redirect(url_for("google_calendar_selection"))
 
     # Create a token for the form if the session does not already have one.
