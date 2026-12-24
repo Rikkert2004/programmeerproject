@@ -701,16 +701,15 @@ def generate_promos():
 
     # if one or more promos were calculated out of calendar bounds, notify user.
     if out_of_bounds:
-        flash("Promo voor één of meer activiteiten valt voor het begin van de kalender, die zijn niet opgeslagen.")
-
-    # Commit to databse after full process, no changes in case of error halfway.
-    db.session.commit()
-
-    toast("Succesvol gegenereerd")
+        toast("Één of meer promomomenten vielen voor het begin van de kalender en zijn niet opgeslagen.")
+    else:
+        toast("Succesvol gegenereerd")
 
     if session["promo_mode"] == False:
         toast("Let op: Promo-modus staat uit!")
 
+    # Commit to databse after full process, no changes in case of error halfway.
+    db.session.commit()
     return redirect(url_for("index"))
 
 @app.post("/api/preferences/promo-mode")
