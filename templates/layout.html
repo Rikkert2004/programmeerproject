@@ -90,6 +90,8 @@
                         </ul>
                         <ul class="navbar-nav ms-auto mt-2 text-nowrap">
                             {% if request.endpoint == "index" %} {% if active_calendar_id %}
+
+                            <!-- generate promo -->
                             <li class="nav-item d-flex align-items-center mx-2">
                                 <form id="generate-promos-form" action="{{ url_for('generate_promos') }}" method="post">
                                     <button class="btn btn-sm btn-primary" type="submit">
@@ -102,11 +104,23 @@
                             <!-- TODO: implement feature <li class="nav-item"><a class="nav-link" href="/">Select activities with no promo</a></li> -->
                             {% endif %} {% endif %}
 
-                            <li class="nav-item d-flex align-items-center mx-2">
-                                <input class="form-check-input me-2" type="checkbox" role="switch" id="promo-mode-toggle">
-                                <label class="form-check-label" for="promo-mode-toggle">Promo-modus</label>
+                            <!-- promo mode toggle -->
+                            <li class="nav-item d-flex align-items-center mx-3">
+                                <input
+                                    class="visually-hidden promo-mode-checkbox"
+                                    type="checkbox"
+                                    id="promo-mode-toggle">
+
+                                <label class="promo-mode-button" for="promo-mode-toggle" title="Promo-modus">
+                                    <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+                                    <span class="visually-hidden">Promo-modus</span>
+                                </label>
                             </li>
-                            <li class="nav-item"><a class="nav-link" href="/uitloggen">Log Uit</a></li>
+
+                            <!-- log out -->
+                            <li class="nav-item"><a class="nav-link" href="/uitloggen">
+                                <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                            </a></li>
                         </ul>
 
                     <!-- For logged-out users -->
