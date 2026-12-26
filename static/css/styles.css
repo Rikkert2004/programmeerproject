@@ -179,7 +179,7 @@ body {
     justify-content: center;
     margin: 0;
     border-radius: 50%;
-    background: lightgray;
+    background: #e3e6e9;
     color: #495057;
     cursor: pointer;
     transition: background-color 0.15s, color 0.15s;

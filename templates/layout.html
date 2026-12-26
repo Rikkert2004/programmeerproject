@@ -15,7 +15,7 @@
         <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
 
         <!-- custom stylesheet -->
-        <link href="/static/styles.css" rel="stylesheet">
+        <link href="/static/css/styles.css" rel="stylesheet">
 
         <!-- template title, lenghened by specific page -->
         <title>Promoplan: {% block title %}{% endblock %}</title>
@@ -95,14 +95,11 @@
                             <li class="nav-item d-flex align-items-center mx-2">
                                 <form id="generate-promos-form" action="{{ url_for('generate_promos') }}" method="post">
                                     <button class="btn btn-sm btn-primary" type="submit">
-                                        <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
                                         Genereer
+                                        <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
                                     </button>
                                 </form>
                             </li>
-
-                            <!-- TODO: implement feature <li class="nav-item"><a class="nav-link" href="/">Select activities with no promo</a></li> -->
-                            {% endif %} {% endif %}
 
                             <!-- promo mode toggle -->
                             <li class="nav-item d-flex align-items-center mx-3">
@@ -116,6 +113,9 @@
                                     <span class="visually-hidden">Promo-modus</span>
                                 </label>
                             </li>
+
+                            <!-- TODO: implement feature <li class="nav-item"><a class="nav-link" href="/">Select activities with no promo</a></li> -->
+                            {% endif %} {% endif %}
 
                             <!-- log out -->
                             <li class="nav-item"><a class="nav-link" href="/uitloggen">
@@ -264,6 +264,9 @@
             });
         });
         </script>
+
+        <!-- load keyboard shortcuts -->
+        <script defer src="{{ url_for('static', filename='javascript/keyboard-shortcuts.js') }}"></script>
 
         {% block scripts %}{% endblock %}
     </body>
