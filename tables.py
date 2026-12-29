@@ -7,9 +7,19 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String, nullable=False)
     password = db.Column(db.String, nullable=False)
+    keyboard_shortcuts_enabled = db.Column(db.Boolean, default=False, nullable=False)
 
     google_refresh_token_enc = db.Column(db.Text, nullable=True)
     google_calendar_id = db.Column(db.String(512), nullable=True)
+
+class Shortcut(db.Model):
+    __tablename__ = "keyboard_shortcuts"
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, primary_key=True)
+    feature = db.Column(db.String, nullable=False, primary_key=True)
+    key = db.Column(db.String, nullable=True)
+
+    __table_args__ = (
+            db.UniqueConstraint("user_id", "key",name="uq_keyboard_shortcuts_user_key",),)
 
 class Calendar(db.Model):
     __tablename__ = "calendars"

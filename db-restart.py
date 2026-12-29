@@ -14,7 +14,7 @@ db.init_app(app)
 
 def main():
     # Drop tables in reverse dependency order to avoid foreign key blocking
-    # Keeps Users
+    # Keeps Users and shortcuts
     for table in [Promo, Schedule, Activity, Type, Organiser, Calendar]:
         table.__table__.drop(db.engine, checkfirst=True)
     db.create_all()
