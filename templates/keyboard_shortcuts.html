@@ -7,31 +7,28 @@
 {% block main %}
 <div id="keyboard-shortcut-settings" class="container py-4" style="max-width: 850px;" data-save-url="{{ url_for('save_keyboard_shortcuts') }}">
 
-    <h4 class="text-start mb-4">Sneltoetsen</h4>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
 
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border rounded p-3 mb-4">
-        <div class="text-start">
-            <label class="form-check-label fw-semibold" for="keyboard-shortcuts-enabled">
-                Sneltoetsen inschakelen
-            </label>
-            <div class="text-muted small">
-                Sneltoetsen werken alleen op de kalenderpagina en niet tijdens het typen.
+        <div class="d-flex align-items-center gap-3">
+            <h4 class="text-start mb-2">Sneltoetsen</h4>
+
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="keyboard-shortcuts-enabled">
             </div>
         </div>
 
-        <div class="form-check form-switch mb-0">
-            <input class="form-check-input" type="checkbox" role="switch" id="keyboard-shortcuts-enabled">
-        </div>
-
-        <button type="button" id="restore-shortcut-defaults" class="btn btn-outline-secondary">
+        <button type="button" id="restore-shortcut-defaults" class="btn btn-sm btn-secondary">
             Herstel standaardinstellingen
         </button>
     </div>
 
-    <p class="text-start text-muted">
+
+
+    <p class="text-start text-muted mb-4">
         Klik op een sneltoets om een actie te kiezen en druk daarna op één letter of cijfer.
-        Klik ergens anders of druk op een andere toets om die sneltoets uit te schakelen.
     </p>
+
+
 
     <div class="table-responsive">
 
