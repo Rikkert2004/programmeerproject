@@ -1,0 +1,100 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Sneltoetsen
+{% endblock %}
+
+{% block main %}
+<div id="keyboard-shortcut-settings" class="container py-4" style="max-width: 850px;" data-save-url="{{ url_for('save_keyboard_shortcuts') }}">
+
+    <h4 class="text-start mb-4">Sneltoetsen</h4>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border rounded p-3 mb-4">
+        <div class="text-start">
+            <label class="form-check-label fw-semibold" for="keyboard-shortcuts-enabled">
+                Sneltoetsen inschakelen
+            </label>
+            <div class="text-muted small">
+                Sneltoetsen werken alleen op de kalenderpagina en niet tijdens het typen.
+            </div>
+        </div>
+
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="keyboard-shortcuts-enabled">
+        </div>
+
+        <button type="button" id="restore-shortcut-defaults" class="btn btn-outline-secondary">
+            Herstel standaardinstellingen
+        </button>
+    </div>
+
+    <p class="text-start text-muted">
+        Klik op een sneltoets om een actie te kiezen en druk daarna op één letter of cijfer.
+        Klik ergens anders of druk op een andere toets om die sneltoets uit te schakelen.
+    </p>
+
+    <div class="table-responsive">
+
+                {% for action in actions %}
+                    {% set has_override = action.feature in overrides %}
+                    {% if has_override %}
+                        {% set current_key = overrides[action.feature] %}
+                    {% else %}
+                        {% set current_key = action.default_key %}
+                    {% endif %}
+
+                {% endfor %}
+            <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th class="text-start">Actie</th>
+                    <th>Standaard</th>
+                    <th>Sneltoets</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for action in actions %}
+                    {% set has_override = action.feature in overrides %}
+                    {% if has_override %}
+                        {% set current_key = overrides[action.feature] %}
+                    {% else %}
+                        {% set current_key = action.default_key %}
+                    {% endif %}
+
+                    <tr data-feature="{{ action.feature }}"
+                        data-label="{{ action.label }}"
+                        data-default-key="{{ action.default_key }}"
+                        data-has-override="{{ 'true' if has_override else 'false' }}"
+                        data-override-key="{{ current_key if current_key is not none else '' }}">
+                        <td class="text-start">{{ action.label }}</td>
+                        <td><kbd>{{ action.default_key }}</kbd></td>
+                        <td>
+                            <button type="button" class="btn btn-outline-secondary shortcut-capture">
+                                {{ current_key if current_key is not none else '-' }}
+                            </button>
+                        </td>
+                        <td>
+                            <button type="button"
+                                    class="btn btn-danger x-button shortcut-disable"
+                                    aria-label="Sneltoets voor {{ action.label }} uitschakelen"
+                                    title="Uitschakelen">×</button>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div id="shortcut-settings-status" class="text-start small mb-3" role="status" aria-live="polite"></div>
+
+    <div class="d-flex justify-content-end gap-2 mt-4">
+        <a class="btn btn-secondary" href="{{ url_for('index') }}">Annuleren</a>
+        <button type="button" id="save-shortcut-settings" class="btn btn-primary">Opslaan</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+
+{% endblock %}

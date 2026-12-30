@@ -23,7 +23,7 @@ from googleapiclient.discovery import build  # Construct the Google Calendar API
 from googleapiclient.errors import HttpError  # Handle Google Calendar API errors.
 
 # Application database and models
-from tables import Activity, Calendar, Organiser, Promo, Schedule, Type, User, db  # Access the database and application models.
+from tables import Activity, Calendar, Organiser, Promo, Schedule, Shortcut, Type, User, db  # Access the database and application models.
 
 #################################################################################
 # Global variables
@@ -39,6 +39,24 @@ GOOGLE_SCOPES = [
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
     "https://www.googleapis.com/auth/calendar.events",
 ]
+
+SHORTCUT_ACTIONS = [
+    {
+        "feature": "toggle_promo_mode",
+        "label": "Promo-modus aan/uit",
+        "default_key": "x",
+    },
+    {
+        "feature": "generate_promos",
+        "label": "Promomomenten genereren",
+        "default_key": "g",
+    },
+]
+
+SHORTCUT_DEFAULTS = {
+    action["feature"]: action["default_key"]
+    for action in SHORTCUT_ACTIONS
+}
 
 colors: list[str] = ["#FAC2C1", "#FBD3B4", "#F9E79F", "#BEECCE", "#B5E2F2", "#C7CFFF", "#E6CDF0"]
 
@@ -1071,6 +1089,96 @@ def google_calendar_export():
     toast(f"Export successvol: {created} aangemaakt, {updated} bijgewerkt.")
     return redirect(url_for("index"))
 
+@app.get("/api/keyboard-shortcuts")
+def get_keyboard_shortcuts():
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({"error": "User not found"}), 404
+
+    overrides = {
+        row.feature: row.key
+        for row in Shortcut.query.filter_by(user_id=user_id).all()
+    }
+
+    return jsonify({
+        "enabled": user.keyboard_shortcuts_enabled,
+        "actions": SHORTCUT_ACTIONS,
+        "overrides": overrides,
+    })
+
+@app.put("/api/keyboard-shortcuts")
+def save_keyboard_shortcuts():
+    user_id = session.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({"error": "User not found"}), 404
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Expected JSON data"}), 400
+
+    enabled = data.get("enabled")
+    submitted_overrides = data.get("overrides")
+    if not isinstance(enabled, bool) or not isinstance(submitted_overrides, dict):
+        return jsonify({"error": "Invalid settings"}), 400
+
+    unknown_features = set(submitted_overrides) - set(SHORTCUT_DEFAULTS)
+    if unknown_features:
+        return jsonify({"error": "Unknown shortcut action"}), 400
+
+    # Normalize keys; a null value explicitly disables that action.
+    normalized = {}
+    for feature, value in submitted_overrides.items():
+        if value is None:
+            normalized[feature] = None
+            continue
+
+        if not isinstance(value, str):
+            return jsonify({"error": "Shortcut must be one letter or digit"}), 400
+
+        key = value.strip().lower()
+        if len(key) != 1 or not key.isalnum():
+            return jsonify({"error": "Shortcut must be one letter or digit"}), 400
+
+        # Store only actual overrides. Matching the default removes the row.
+        if key != SHORTCUT_DEFAULTS[feature]:
+            normalized[feature] = key
+
+    # Validate the effective bindings, including unchanged defaults.
+    used_keys = {}
+    for feature, default_key in SHORTCUT_DEFAULTS.items():
+        key = normalized[feature] if feature in normalized else default_key
+        if key is None:
+            continue
+        if key in used_keys:
+            return jsonify({"error": "Each key can be assigned to only one action"}), 409
+        used_keys[key] = feature
+
+    try:
+        user.keyboard_shortcuts_enabled = enabled
+        Shortcut.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        db.session.add_all([
+            Shortcut(user_id=user_id, feature=feature, key=key)
+            for feature, key in normalized.items()
+        ])
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Shortcut conflicts with another binding"}), 409
+
+    return jsonify({
+        "ok": True,
+        "enabled": user.keyboard_shortcuts_enabled,
+        "overrides": normalized,
+    })
+
 #################################################################################
 # Page routes
 #################################################################################
@@ -1476,7 +1584,7 @@ def google_calendar_selection():
 
     if not user.google_refresh_token_enc:
         flash("Verbind eerst je Google account.")
-        return redirect(url_for("calendars"))
+        return redirect(url_for("index"))
 
     # Check the form's CSRF token before processing a POST.
     if request.method == "POST":
@@ -1557,4 +1665,25 @@ def google_calendar_selection():
         selected_id=selected_id,
         saved_calendar_unavailable=bool(user.google_calendar_id and not selected_id),
         csrf_token=session["google_calendar_csrf"],
+    )
+
+@app.get("/sneltoetsen")
+@login_required
+def keyboard_shortcut_settings():
+    user_id = session["user_id"]
+    user = db.session.get(User, user_id)
+    if user is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    overrides = {
+        row.feature: row.key
+        for row in Shortcut.query.filter_by(user_id=user_id).all()
+    }
+
+    return render_template(
+        "keyboard_shortcuts.html",
+        actions=SHORTCUT_ACTIONS,
+        enabled=user.keyboard_shortcuts_enabled,
+        overrides=overrides,
     )

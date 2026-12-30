@@ -28,6 +28,20 @@ const end = calendarEl.dataset.end;
 const weeks = Number(calendarEl.dataset.weeks);
 
 /////////////////////////////////////////////
+/* LOAD KEYBOARD SHORTCUTS */
+/////////////////////////////////////////////
+
+window.AppHotkeys?.register({
+  feature: "toggle_promo_mode",
+  action: () => document.getElementById("promo-mode-toggle")?.click()
+});
+
+window.AppHotkeys?.register({
+  feature: "generate_promos",
+  action: () => document.getElementById("generate-promos-form")?.requestSubmit()
+});
+
+/////////////////////////////////////////////
 /* SHARED ACTIVITY POPUP FUNCTIONS */
 /////////////////////////////////////////////
 

@@ -195,5 +195,10 @@ body {
     outline-offset: 2px;
 }
 .promo-mode-button:hover {
-    filter: brightness(0.95);
+    color: #464c54;
+}
+
+.shortcut-capture {
+    min-width: 4rem;
+    font-weight: 600;
 }

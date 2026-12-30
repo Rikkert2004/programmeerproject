@@ -55,6 +55,7 @@
                                         <li class="nav-item"><a class="nav-link" href="/organisatoren">Organisatoren</a></li>
                                         <li class="nav-item"><a class="nav-link" href="/google/koppel">Koppel Google-Account</a></li>
                                         <li class="nav-item"><a class="nav-link" href="/google/kalender_selecteren">Kies Google-Calendar</a></li>
+                                        <li class="nav-item"><a class="nav-link" href="{{ url_for('keyboard_shortcut_settings') }}">Sneltoetsen</a></li>
                                     </ul>
                             </li>
                             <!-- export dropdown -->
@@ -264,9 +265,6 @@
             });
         });
         </script>
-
-        <!-- load keyboard shortcuts -->
-        <script defer src="{{ url_for('static', filename='javascript/keyboard-shortcuts.js') }}"></script>
 
         {% block scripts %}{% endblock %}
     </body>

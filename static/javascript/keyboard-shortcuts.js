@@ -1,73 +1,57 @@
 (() => {
     "use strict";
 
-    ////////////////////////////////////////////////////////////
-    // HOTKEY REGISTRY: Add shortcuts through AppHotkeys.register() below.
-    ////////////////////////////////////////////////////////////
+    const actions = [];
+    let settings = { enabled: false, actions: [], overrides: {} };
 
-    const shortcuts = [];
-    const modifierNames = new Set(["mod", "ctrl", "meta", "alt", "shift"]);
-
-    function registerShortcut({ keys, description, action, allowInEditable = false }) {
-        const normalizedKeys = keys.map(key => key.toLowerCase());
-        const mainKeys = normalizedKeys.filter(key => !modifierNames.has(key));
-
-        if (mainKeys.length !== 1) {
-            throw new Error("A shortcut must have exactly one non-modifier key.");
-        }
-
-        shortcuts.push({
-            keys: normalizedKeys,
-            description,
-            action,
-            allowInEditable
+    const settingsReady = fetch("/api/keyboard-shortcuts")
+        .then(async response => {
+            if (!response.ok) throw new Error("Could not load keyboard shortcut settings");
+            settings = await response.json();
+        })
+        .catch(error => {
+            console.error(error);
+            settings = { enabled: false, actions: [], overrides: {} };
         });
+
+    function register({ feature, action }) {
+        actions.push({ feature, action });
+    }
+
+    function effectiveKey(feature) {
+        if (Object.prototype.hasOwnProperty.call(settings.overrides, feature)) {
+            return settings.overrides[feature];
+        }
+        const definition = settings.actions.find(item => item.feature === feature);
+        return definition ? definition.default_key : null;
     }
 
     function isEditableTarget(target) {
-        return target instanceof Element &&
-            (target.matches("input, textarea, select") ||
-             target.isContentEditable ||
-             target.closest('[contenteditable="true"]'));
-    }
-
-    function matchesShortcut(event, keys) {
-        const mainKey = keys.find(key => !modifierNames.has(key));
-        const usesMod = keys.includes("mod");
-
-        return event.key.toLowerCase() === mainKey &&
-            (usesMod
-                ? event.ctrlKey || event.metaKey
-                : event.ctrlKey === keys.includes("ctrl")) &&
-            (usesMod || event.metaKey === keys.includes("meta")) &&
-            event.altKey === keys.includes("alt") &&
-            event.shiftKey === keys.includes("shift");
+        return target instanceof Element && (
+            target.matches("input, textarea, select") ||
+            target.isContentEditable ||
+            target.closest('[contenteditable="true"]')
+        );
     }
 
     document.addEventListener("keydown", event => {
-        if (event.defaultPrevented || event.repeat) return;
+        if (
+            !settings.enabled ||
+            event.defaultPrevented ||
+            event.repeat ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            isEditableTarget(event.target)
+        ) return;
 
-        const shortcut = shortcuts.find(item =>
-            matchesShortcut(event, item.keys) &&
-            (!isEditableTarget(event.target) || item.allowInEditable)
-        );
-
+        const key = event.key.toLowerCase();
+        const shortcut = actions.find(item => effectiveKey(item.feature) === key);
         if (!shortcut) return;
 
         event.preventDefault();
         shortcut.action(event);
     });
 
-    // Public registration method for future shortcuts.
-    window.AppHotkeys = { register: registerShortcut };
-
-    ////////////////////////////////////////////////////////////
-    // REGISTER SHORTCUTS BELOW
-    //
-    // window.AppHotkeys.register({
-    //     keys: ["mod", "shift", "<key>"],
-    //     description: "<what the shortcut does>",
-    //     action: () => { /* call the feature's existing action */ }
-    // });
-    ////////////////////////////////////////////////////////////
+    window.AppHotkeys = { register, ready: settingsReady };
 })();
