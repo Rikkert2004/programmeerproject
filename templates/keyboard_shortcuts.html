@@ -5,7 +5,7 @@
 {% endblock %}
 
 {% block main %}
-<div id="keyboard-shortcut-settings" class="container py-4" style="max-width: 850px;" data-save-url="{{ url_for('save_keyboard_shortcuts') }}">
+<div id="keyboard-shortcut-settings" class="container py-4" style="max-width: 600px;" data-save-url="{{ url_for('save_keyboard_shortcuts') }}">
 
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
 
@@ -22,13 +22,9 @@
         </button>
     </div>
 
-
-
     <p class="text-start text-muted mb-4">
         Klik op een sneltoets om een actie te kiezen en druk daarna op één letter of cijfer.
     </p>
-
-
 
     <div class="table-responsive">
 
@@ -45,7 +41,6 @@
             <thead>
                 <tr>
                     <th class="text-start">Actie</th>
-                    <th>Standaard</th>
                     <th>Sneltoets</th>
                     <th></th>
                 </tr>
@@ -65,9 +60,8 @@
                         data-has-override="{{ 'true' if has_override else 'false' }}"
                         data-override-key="{{ current_key if current_key is not none else '' }}">
                         <td class="text-start">{{ action.label }}</td>
-                        <td><kbd>{{ action.default_key }}</kbd></td>
                         <td>
-                            <button type="button" class="btn btn-outline-secondary shortcut-capture">
+                            <button type="button" class="btn btn-sm btn-outline-secondary shortcut-capture">
                                 {{ current_key if current_key is not none else '-' }}
                             </button>
                         </td>
